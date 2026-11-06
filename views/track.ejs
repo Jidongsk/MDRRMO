@@ -1,0 +1,135 @@
+<%- include('partials/header') %>
+
+<section class="section">
+  <div class="container narrow">
+    <div class="page-head page-head-center">
+      <span class="eyebrow">Track a request</span>
+      <h1>Check the status of your request</h1>
+      <p>Enter the reference code you received when you requested assistance.</p>
+    </div>
+
+    <div class="form-card track-form-card">
+      <form method="get" action="/track" class="track-form">
+        <div class="field">
+          <label for="reference">Reference code</label>
+          <input
+            type="text" id="reference" name="reference" required
+            value="<%= reference %>"
+            placeholder="MDR-1A2B3C"
+            autocomplete="off"
+            spellcheck="false"
+            class="reference-input"
+            maxlength="20">
+        </div>
+        <button class="btn btn-primary" type="submit">Check status</button>
+      </form>
+    </div>
+
+    <% if (notFound) { %>
+      <div class="notice notice-error">
+        <strong>No request found.</strong>
+        <p>We could not find a request with reference <span class="mono"><%= reference %></span>. Check the code and try again.</p>
+      </div>
+    <% } %>
+
+    <% if (report) { %>
+      <div class="track-result">
+        <div class="track-result-head">
+          <div>
+            <span class="report-ref"><%= report.reference %></span>
+            <h2><%= report.subject %></h2>
+            <div class="meta-row">
+              <span class="tag"><%= categoryLabel(report.category) %></span>
+              <% if (report.barangay || report.location) { %><span class="tag"><%= report.barangay || report.location %></span><% } %>
+              <span class="badge urgency-<%= report.urgency %>"><%= urgencyLabel(report.urgency) %> urgency</span>
+              <span class="muted small">Sent <%= formatDate(report.created_at) %></span>
+            </div>
+          </div>
+          <span class="badge badge-lg status-<%= report.status %>"><%= statusLabel(report.status) %></span>
+        </div>
+
+        <% if (report.photo_path) { %>
+          <div class="track-photo">
+            <img
+              class="report-photo"
+              src="<%= report.photo_path %>"
+              alt="Photo submitted with this request">
+          </div>
+        <% } %>
+
+        <% if (dispatch) { %>
+          <div class="dispatch-summary">
+            <div class="dispatch-summary-head">
+              <div>
+                <span class="dispatch-label">Response unit</span>
+                <strong class="dispatch-unit"><%= dispatch.unit_name %></strong>
+                <span class="muted small"><%= unitKindLabel(dispatch.unit_kind) %></span>
+              </div>
+              <span class="badge dispatch-<%= dispatch.status %>"><%= dispatch.declined_at ? 'Declined' : dispatchStatusLabel(dispatch.status) %></span>
+            </div>
+            <dl class="meta-list meta-list-inline dispatch-meta">
+              <div><dt>Assigned</dt><dd><%= formatDate(dispatch.assigned_at) %></dd></div>
+              <% if (dispatch.acknowledged_at) { %>
+                <div><dt>Accepted</dt><dd><%= formatDate(dispatch.acknowledged_at) %></dd></div>
+              <% } %>
+              <% if (dispatch.status === 'assigned' || dispatch.status === 'en_route') { %>
+                <div><dt>Estimated arrival</dt><dd><%= formatDate(dispatch.eta_at) %></dd></div>
+              <% } %>
+              <% if (dispatch.en_route_at) { %>
+                <div><dt>En route</dt><dd><%= formatDate(dispatch.en_route_at) %></dd></div>
+              <% } %>
+              <% if (dispatch.arrived_at) { %>
+                <div><dt>On scene</dt><dd><%= formatDate(dispatch.arrived_at) %></dd></div>
+              <% } %>
+              <% if (dispatch.completed_at) { %>
+                <div><dt>Completed</dt><dd><%= formatDate(dispatch.completed_at) %></dd></div>
+              <% } %>
+              <% if (dispatch.cancelled_at) { %>
+                <div><dt>Cancelled</dt><dd><%= formatDate(dispatch.cancelled_at) %></dd></div>
+              <% } %>
+              <% if (dispatch.outcome) { %>
+                <div><dt>Outcome</dt><dd><%= outcomeLabel(dispatch.outcome) %></dd></div>
+              <% } %>
+            </dl>
+            <% if (dispatch.declined_at) { %>
+              <p class="muted small">The assigned unit declined this dispatch. MDRRMO is assigning another response.</p>
+            <% } %>
+          </div>
+        <% } %>
+
+        <% if (report.admin_response) { %>
+          <div class="response-box">
+            <span class="response-label">Message from MDRRMO responders</span>
+            <p class="pre-wrap"><%= report.admin_response %></p>
+            <span class="muted small">Last updated <%= formatDate(report.updated_at) %></span>
+          </div>
+        <% } %>
+
+        <div class="track-timeline">
+          <h3>History</h3>
+          <ol class="timeline">
+            <% events.forEach(function (event) { %>
+              <li class="timeline-item">
+                <span class="timeline-dot" aria-hidden="true"></span>
+                <div>
+                  <p><%= event.detail %></p>
+                  <span class="muted small"><%= formatDate(event.created_at) %></span>
+                </div>
+              </li>
+            <% }); %>
+          </ol>
+        </div>
+        <% if (refreshSeconds) { %>
+          <p class="muted small track-refresh-note">This page refreshes automatically every <%= refreshSeconds %> seconds while the request is active.</p>
+        <% } %>
+      </div>
+    <% } %>
+
+    <div class="track-help">
+      <p>Need to send a new request? <a href="/#request">Request assistance</a>.</p>
+      <p class="emergency-note">If you are in immediate danger, call <a href="tel:911">911</a>.</p>
+    </div>
+  </div>
+</section>
+
+<%- include('partials/footer') %>

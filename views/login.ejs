@@ -1,0 +1,47 @@
+<%- include('partials/header') %>
+
+<section class="auth-section">
+  <div class="container auth-container">
+    <div class="auth-card">
+      <div class="auth-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+      </div>
+      <span class="eyebrow">MDRRMO staff only</span>
+      <h1>Responder login</h1>
+      <p class="auth-lede">Sign in to review assistance requests, update their status, and reply to residents.</p>
+
+      <% if (error) { %>
+        <div class="notice notice-error">
+          <strong>Sign-in failed.</strong>
+          <p><%= error %></p>
+        </div>
+      <% } %>
+
+      <form method="post" action="/admin/login" class="auth-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+        <div class="field">
+          <label for="username">Username</label>
+          <input type="text" id="username" name="username" required autocomplete="username"
+            value="<%= username %>" autofocus>
+        </div>
+
+        <div class="field">
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" required autocomplete="current-password">
+        </div>
+
+        <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+      </form>
+
+      <p class="auth-foot">
+        Not MDRRMO staff? <a href="/">Return to the assistance form</a>.
+      </p>
+    </div>
+  </div>
+</section>
+
+<%- include('partials/footer') %>

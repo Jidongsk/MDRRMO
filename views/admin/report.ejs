@@ -1,0 +1,327 @@
+<%- include('../partials/header') %>
+<% const basePath = typeof basePath !== 'undefined' ? basePath : '/admin'; %>
+<% const staffView = typeof staffView !== 'undefined' && staffView; %>
+
+<section class="section admin-section">
+  <div class="container">
+    <a class="back-link" href="<%= basePath %>">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      Back to requests
+    </a>
+
+    <div class="page-head report-head">
+      <div>
+        <span class="report-ref"><%= report.reference %></span>
+        <h1><%= report.subject %></h1>
+        <div class="meta-row">
+          <span class="badge urgency-<%= report.urgency %>"><%= urgencyLabel(report.urgency) %> urgency</span>
+          <span class="tag"><%= categoryLabel(report.category) %></span>
+          <span class="muted small">Received <%= formatDate(report.created_at) %></span>
+          <span class="muted small">Updated <%= formatDate(report.updated_at) %></span>
+        </div>
+      </div>
+      <span class="badge badge-lg status-<%= report.status %>"><%= statusLabel(report.status) %></span>
+    </div>
+
+    <% if (report.urgency === 'critical' || report.urgency === 'high') { %>
+      <div class="priority-banner priority-<%= report.urgency %>">
+        <span class="priority-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>
+            <path d="M12 9v4M12 17h.01"/>
+          </svg>
+        </span>
+        <div>
+          <strong><%= report.urgency === 'critical' ? 'Critical request - needs immediate response' : 'High urgency - prioritize this request' %></strong>
+          <p>Contact the resident at <a href="tel:<%= report.phone %>"><%= report.phone %></a> and confirm the location before dispatch.</p>
+        </div>
+      </div>
+    <% } %>
+
+    <div class="report-layout">
+      <div class="report-main">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Location and contact</h2>
+          </div>
+          <dl class="meta-list meta-list-inline detail-meta">
+            <div class="detail-location">
+              <dt>Barangay</dt>
+              <dd><%= report.barangay || 'Not provided' %></dd>
+            </div>
+            <% if (report.location) { %>
+              <div class="detail-location">
+                <dt><%= report.barangay ? 'Purok / landmark' : 'Location note' %></dt>
+                <dd><%= report.location %></dd>
+              </div>
+            <% } %>
+            <div><dt>Contact number</dt><dd><a href="tel:<%= report.phone %>"><%= report.phone || 'Not provided' %></a></dd></div>
+            <div><dt>People affected</dt><dd><%= report.people_affected ? report.people_affected : 'Not specified' %></dd></div>
+            <div><dt>Type</dt><dd><%= categoryLabel(report.category) %></dd></div>
+          </dl>
+        </div>
+
+        <div class="panel dispatch-panel">
+          <div class="panel-head panel-head-split">
+            <div>
+              <h2>Dispatch</h2>
+              <p>Assign an available unit and move the response through its lifecycle.</p>
+            </div>
+            <% if (activeDispatch) { %>
+              <span class="badge dispatch-<%= activeDispatch.status %>"><%= dispatchStatusLabel(activeDispatch.status) %></span>
+            <% } %>
+          </div>
+
+          <% if (activeDispatch) { %>
+            <div class="dispatch-current">
+              <div class="dispatch-current-head">
+                <div>
+                  <span class="dispatch-label">Assigned unit</span>
+                  <strong class="dispatch-unit"><%= activeDispatch.unit_name %></strong>
+                  <span class="muted small"><%= unitKindLabel(activeDispatch.unit_kind) %><% if (activeDispatch.unit_contact) { %> · <%= activeDispatch.unit_contact %><% } %></span>
+                </div>
+                <span class="muted small">Dispatch #<%= activeDispatch.id %></span>
+              </div>
+
+              <dl class="meta-list meta-list-inline dispatch-meta">
+                <div><dt>Assigned</dt><dd><%= formatDate(activeDispatch.assigned_at) %></dd></div>
+                <div><dt>Dispatched by</dt><dd><%= activeDispatch.assigned_by_username || 'Staff' %></dd></div>
+                <div><dt>ETA</dt><dd><%= activeDispatch.eta_at ? formatDate(activeDispatch.eta_at) : 'Not set' %></dd></div>
+                <% if (activeDispatch.acknowledged_at) { %>
+                  <div><dt>Accepted</dt><dd><%= formatDate(activeDispatch.acknowledged_at) %> · <%= activeDispatch.acknowledged_by %></dd></div>
+                <% } %>
+                <% if (activeDispatch.en_route_at) { %><div><dt>En route</dt><dd><%= formatDate(activeDispatch.en_route_at) %></dd></div><% } %>
+                <% if (activeDispatch.arrived_at) { %><div><dt>On scene</dt><dd><%= formatDate(activeDispatch.arrived_at) %></dd></div><% } %>
+              </dl>
+
+              <% if (activeDispatch.notes) { %>
+                <p class="dispatch-notes"><strong>Dispatch note:</strong> <%= activeDispatch.notes %></p>
+              <% } %>
+
+              <% if (!activeDispatch.acknowledged_at) { %>
+                <div class="notice notice-info dispatch-ack-notice">
+                  <strong>Awaiting responder acceptance</strong>
+                  <p>Send the private responder link to the assigned unit so they can accept or decline.</p>
+                </div>
+              <% } %>
+
+              <% if (responderUrl) { %>
+                <div class="responder-link-box">
+                  <div>
+                    <span class="dispatch-label">Private responder link</span>
+                    <code class="responder-url"><%= responderUrl %></code>
+                  </div>
+                  <a class="btn btn-outline btn-sm" href="/respond/<%= activeDispatch.responder_token %>" target="_blank" rel="noopener">Open responder view</a>
+                </div>
+              <% } %>
+
+              <div class="dispatch-actions">
+                <% const primaryNext = nextDispatchStatuses.find(function (status) { return status !== 'cancelled'; }); %>
+                <% if (primaryNext) { %>
+                  <form method="post" action="<%= basePath %>/reports/<%= report.id %>/dispatch/<%= activeDispatch.id %>/status" class="inline-form">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <input type="hidden" name="status" value="<%= primaryNext %>">
+                    <button class="btn btn-primary btn-sm" type="submit">Mark <%= dispatchStatusLabel(primaryNext) %></button>
+                  </form>
+                <% } %>
+                <form method="post" action="<%= basePath %>/reports/<%= report.id %>/dispatch/<%= activeDispatch.id %>/status" class="dispatch-cancel-form">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <input type="hidden" name="status" value="cancelled">
+                  <input type="text" name="cancel_reason" maxlength="500" placeholder="Cancellation reason (optional)">
+                  <button class="btn btn-danger btn-sm" type="submit">Cancel dispatch</button>
+                </form>
+              </div>
+            </div>
+          <% } else { %>
+            <% if (latestDispatch) { %>
+              <div class="dispatch-last">
+                <span class="dispatch-label">Last dispatch</span>
+                <div class="dispatch-last-row">
+                  <span><strong><%= latestDispatch.unit_name %></strong> · <%= unitKindLabel(latestDispatch.unit_kind) %></span>
+                  <span class="badge dispatch-<%= latestDispatch.status %>"><%= latestDispatch.declined_at ? 'Declined' : dispatchStatusLabel(latestDispatch.status) %></span>
+                </div>
+                <span class="muted small">
+                  Assigned <%= formatDate(latestDispatch.assigned_at) %>
+                  <% if (latestDispatch.acknowledged_at) { %> · Accepted by <%= latestDispatch.acknowledged_by %><% } %>
+                  <% if (latestDispatch.completed_at) { %> · Completed <%= formatDate(latestDispatch.completed_at) %><% } %>
+                  <% if (latestDispatch.cancelled_at) { %> · <%= latestDispatch.declined_at ? 'Declined' : 'Cancelled' %> <%= formatDate(latestDispatch.cancelled_at) %><% } %>
+                </span>
+                <% if (latestDispatch.outcome) { %><p class="muted small">Outcome: <%= outcomeLabel(latestDispatch.outcome) %><% if (latestDispatch.outcome_notes) { %> — <%= latestDispatch.outcome_notes %><% } %></p><% } %>
+                <% if (latestDispatch.decline_reason) { %><p class="muted small">Decline reason: <%= latestDispatch.decline_reason %></p><% } %>
+                <% if (latestDispatch.cancel_reason) { %><p class="muted small">Cancel reason: <%= latestDispatch.cancel_reason %></p><% } %>
+              </div>
+            <% } %>
+
+            <% if (availableUnits.length === 0) { %>
+              <div class="notice notice-info dispatch-empty-notice">
+                <strong>No available units</strong>
+                <p>Add a unit or set an existing unit to Available before dispatching.</p>
+                <% if (!staffView) { %>
+                  <a class="btn btn-outline btn-sm" href="/admin/units">Manage units</a>
+                <% } %>
+              </div>
+            <% } else { %>
+              <form method="post" action="<%= basePath %>/reports/<%= report.id %>/dispatch" class="dispatch-form">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+                <div class="form-row">
+                  <div class="field">
+                    <label for="unit_id">Response unit</label>
+                    <select id="unit_id" name="unit_id" required>
+                      <option value="" disabled selected>Choose an available unit</option>
+                      <% availableUnits.forEach(function (unit) { %>
+                        <option value="<%= unit.id %>"><%= unit.name %> — <%= unitKindLabel(unit.kind) %><% if (unit.contact) { %> (<%= unit.contact %>)<% } %></option>
+                      <% }); %>
+                    </select>
+                  </div>
+
+                  <div class="field">
+                    <label for="eta_minutes">ETA in minutes</label>
+                    <input type="number" id="eta_minutes" name="eta_minutes" min="1" max="1440" step="1" inputmode="numeric" required placeholder="e.g. 20">
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label for="dispatch_notes">Dispatch note <span class="optional">(optional)</span></label>
+                  <textarea id="dispatch_notes" name="notes" rows="2" maxlength="500"
+                    placeholder="Access notes or instructions for the responding unit."></textarea>
+                </div>
+
+                <div class="form-actions">
+                  <button class="btn btn-primary" type="submit">Dispatch unit</button>
+                </div>
+              </form>
+            <% } %>
+          <% } %>
+        </div>
+
+        <% if (report.photo_path) { %>
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Photo of the emergency</h2>
+              <p>Submitted by the requester.</p>
+            </div>
+            <a class="report-photo-link" href="<%= report.photo_path %>" target="_blank" rel="noopener">
+              <img
+                class="report-photo"
+                src="<%= report.photo_path %>"
+                alt="Photo submitted with request <%= report.reference %>">
+            </a>
+          </div>
+        <% } %>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>What help is needed</h2>
+          </div>
+          <div class="message-body pre-wrap"><%= report.message %></div>
+        </div>
+
+        <% if (!staffView) { %>
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Update request</h2>
+            <p>Public updates appear on the resident's tracking page. Internal notes stay with the response team.</p>
+          </div>
+
+          <form method="post" action="<%= basePath %>/reports/<%= report.id %>/update">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+            <div class="form-row">
+              <div class="field">
+                <label for="status">Status</label>
+                <select id="status" name="status">
+                  <% statuses.forEach(function (status) { %>
+                    <option value="<%= status.value %>" <%= report.status === status.value ? 'selected' : '' %>><%= status.label %></option>
+                  <% }); %>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="urgency">Urgency</label>
+                <select id="urgency" name="urgency">
+                  <% urgencies.forEach(function (urgency) { %>
+                    <option value="<%= urgency.value %>" <%= report.urgency === urgency.value ? 'selected' : '' %>><%= urgency.label %> — <%= urgency.description %></option>
+                  <% }); %>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="admin_response">Public update <span class="optional">(visible to the resident)</span></label>
+              <textarea id="admin_response" name="admin_response" rows="4" maxlength="5000"
+                placeholder="Tell the resident what is happening, who is responding, and what they should do next."><%= report.admin_response || '' %></textarea>
+            </div>
+
+            <div class="field">
+              <label for="admin_note">Internal responder note <span class="optional">(staff only)</span></label>
+              <textarea id="admin_note" name="admin_note" rows="4" maxlength="5000"
+                placeholder="Team assigned, access notes, resources dispatched, or other details for responders."><%= report.admin_note || '' %></textarea>
+            </div>
+
+            <div class="form-actions">
+              <button class="btn btn-primary" type="submit">Save changes</button>
+            </div>
+          </form>
+        </div>
+        <% } %>
+      </div>
+
+      <aside class="report-side">
+        <div class="panel">
+          <div class="panel-head">
+            <h3>Person requesting help</h3>
+          </div>
+          <dl class="meta-list">
+            <div><dt>Name</dt><dd><%= report.name || 'Anonymous' %></dd></div>
+            <div><dt>Contact</dt><dd><a href="tel:<%= report.phone %>"><%= report.phone || 'Not provided' %></a></dd></div>
+            <div><dt>Email</dt><dd><% if (report.email) { %><a href="mailto:<%= report.email %>"><%= report.email %></a><% } else { %>Not provided<% } %></dd></div>
+            <div><dt>Barangay</dt><dd><%= report.barangay || report.location || 'Not provided' %></dd></div>
+            <% if (report.barangay && report.location) { %>
+              <div><dt>Purok / landmark</dt><dd><%= report.location %></dd></div>
+            <% } %>
+            <div><dt>People affected</dt><dd><%= report.people_affected ? report.people_affected : 'Not specified' %></dd></div>
+            <div><dt>Urgency</dt><dd><span class="badge urgency-<%= report.urgency %>"><%= urgencyLabel(report.urgency) %></span></dd></div>
+            <div><dt>IP address</dt><dd class="mono"><%= report.ip || 'Unknown' %></dd></div>
+          </dl>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h3>Activity</h3>
+          </div>
+          <ol class="timeline timeline-compact">
+            <% events.forEach(function (event) { %>
+              <li class="timeline-item">
+                <span class="timeline-dot" aria-hidden="true"></span>
+                <div>
+                  <p><%= event.detail %></p>
+                  <span class="muted small">
+                    <%= formatDate(event.created_at) %>
+                    <% if (event.actor) { %>· <%= event.actor %><% } %>
+                  </span>
+                </div>
+              </li>
+            <% }); %>
+          </ol>
+        </div>
+
+        <% if (!staffView) { %>
+        <div class="panel panel-danger">
+          <div class="panel-head">
+            <h3>Danger zone</h3>
+          </div>
+          <p class="muted small">Deleting a request cannot be undone. The resident will keep their reference code, but it will no longer resolve.</p>
+          <form method="post" action="<%= basePath %>/reports/<%= report.id %>/delete"
+            data-confirm="Delete request <%= report.reference %>? This cannot be undone.">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="btn btn-danger btn-block" type="submit">Delete request</button>
+          </form>
+        </div>
+        <% } %>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<%- include('../partials/footer') %>

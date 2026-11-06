@@ -1,0 +1,534 @@
+<%- include('../partials/header') %>
+<% const basePath = typeof basePath !== 'undefined' ? basePath : '/admin'; %>
+<% const staffView = typeof staffView !== 'undefined' && staffView; %>
+
+<section class="section admin-section">
+  <div class="container">
+    <div class="page-head">
+      <div>
+        <span class="eyebrow">MDRRMO dispatch operations</span>
+        <h1><%= staffView ? 'Staff dispatch board' : 'Dispatch board' %></h1>
+        <p>Review requests, assign response units, and track every dispatch from assignment to completion.</p>
+      </div>
+      <% if (!staffView) { %>
+        <div class="page-head-actions">
+          <a class="btn btn-outline" href="/admin/units">Manage units</a>
+          <a class="btn btn-outline" href="/admin/settings">Account settings</a>
+        </div>
+      <% } %>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-card">
+        <span class="stat-label">Total</span>
+        <span class="stat-value"><%= stats.total %></span>
+      </div>
+      <div class="stat-card stat-urgent">
+        <span class="stat-label">Urgent</span>
+        <span class="stat-value"><%= stats.urgent %></span>
+      </div>
+      <div class="stat-card stat-new">
+        <span class="stat-label">New</span>
+        <span class="stat-value"><%= stats.new %></span>
+      </div>
+      <div class="stat-card stat-progress">
+        <span class="stat-label">Responding</span>
+        <span class="stat-value"><%= stats.in_progress %></span>
+      </div>
+      <div class="stat-card stat-resolved">
+        <span class="stat-label">Resolved</span>
+        <span class="stat-value"><%= stats.resolved %></span>
+      </div>
+      <div class="stat-card stat-unassigned">
+        <span class="stat-label">Unassigned</span>
+        <span class="stat-value"><%= stats.unassigned %></span>
+      </div>
+      <div class="stat-card stat-dispatch">
+        <span class="stat-label">Active dispatches</span>
+        <span class="stat-value"><%= stats.activeDispatches %></span>
+      </div>
+      <div class="stat-card stat-units">
+        <span class="stat-label">Units available</span>
+        <span class="stat-value"><%= stats.availableUnits %> / <%= stats.totalUnits %></span>
+      </div>
+    </div>
+
+    <% if (stats.urgent > 0 && filters.urgency !== 'urgent') { %>
+      <div class="urgent-banner">
+        <span class="urgent-banner-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>
+            <path d="M12 9v4M12 17h.01"/>
+          </svg>
+        </span>
+        <div class="urgent-banner-text">
+          <strong><%= stats.urgent %> request<%= stats.urgent === 1 ? '' : 's' %> need urgent attention</strong>
+          <p>High and critical requests are shown first in the list.</p>
+        </div>
+        <a class="btn btn-outline btn-sm" href="<%= basePath %>?urgency=urgent">Show urgent</a>
+      </div>
+    <% } %>
+
+    <div class="panel dispatch-board">
+      <div class="panel-head panel-head-split">
+        <div>
+          <h2>Active dispatches</h2>
+          <p>Response units currently assigned to an open request.</p>
+        </div>
+        <a class="btn btn-outline btn-sm" href="<%= basePath %>?dispatch=unassigned">Show unassigned</a>
+      </div>
+      <div class="dispatch-metrics">
+        <div>
+          <span>Completed dispatches</span>
+          <strong><%= dispatchMetrics.completed %></strong>
+        </div>
+        <div>
+          <span>Avg. time to assign</span>
+          <strong><%= dispatchMetrics.avg_assignment_minutes == null ? '—' : Math.round(dispatchMetrics.avg_assignment_minutes) + ' min' %></strong>
+        </div>
+        <div>
+          <span>Avg. time to arrive</span>
+          <strong><%= dispatchMetrics.avg_arrival_minutes == null ? '—' : Math.round(dispatchMetrics.avg_arrival_minutes) + ' min' %></strong>
+        </div>
+        <div>
+          <span>Avg. response duration</span>
+          <strong><%= dispatchMetrics.avg_completion_minutes == null ? '—' : Math.round(dispatchMetrics.avg_completion_minutes) + ' min' %></strong>
+        </div>
+      </div>
+      <% if (activeDispatches.length === 0) { %>
+        <div class="empty-state dispatch-empty">
+          <h3>No active dispatches</h3>
+          <p>Assign an available unit from a request to start a dispatch.</p>
+          <a class="btn btn-outline btn-sm" href="<%= basePath %>?dispatch=unassigned">View unassigned requests</a>
+        </div>
+      <% } else { %>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Request</th>
+                <th scope="col">Barangay</th>
+                <th scope="col">Unit</th>
+                <th scope="col">Dispatch status</th>
+                <th scope="col">Acceptance</th>
+                <th scope="col">ETA</th>
+                <th scope="col">Assigned</th>
+                <th scope="col"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% activeDispatches.forEach(function (dispatch) { %>
+                <tr>
+                  <td>
+                    <a class="report-link" href="<%= basePath %>/reports/<%= dispatch.report_id %>"><%= dispatch.subject %></a>
+                    <span class="report-ref"><%= dispatch.reference %></span>
+                  </td>
+                  <td><%= dispatch.barangay || 'Not provided' %></td>
+                  <td>
+                    <span class="cell-stack">
+                      <span><%= dispatch.unit_name %></span>
+                      <span class="muted small"><%= unitKindLabel(dispatch.unit_kind) %></span>
+                    </span>
+                  </td>
+                  <td><span class="badge dispatch-<%= dispatch.dispatch_status %>"><%= dispatchStatusLabel(dispatch.dispatch_status) %></span></td>
+                  <td>
+                    <% if (dispatch.acknowledged_at) { %>
+                      <span class="cell-stack">
+                        <span>Accepted</span>
+                        <span class="muted small"><%= dispatch.acknowledged_by %></span>
+                      </span>
+                    <% } else { %>
+                      <span class="muted small">Awaiting acceptance</span>
+                    <% } %>
+                  </td>
+                  <td class="nowrap"><%= dispatch.eta_at ? formatDate(dispatch.eta_at) : 'Not set' %></td>
+                  <td class="nowrap"><%= formatDate(dispatch.assigned_at) %></td>
+                  <td class="row-actions">
+                    <a class="btn btn-ghost btn-sm" href="<%= basePath %>/reports/<%= dispatch.report_id %>">Open</a>
+                  </td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head panel-head-split">
+        <div>
+          <h2>Available responders</h2>
+          <p>Units ready for assignment and the capabilities or equipment recorded for each.</p>
+        </div>
+        <% if (!staffView) { %>
+          <a class="btn btn-outline btn-sm" href="/admin/units">Manage units</a>
+        <% } %>
+      </div>
+      <% if (availableResponders.length === 0) { %>
+        <div class="empty-state dispatch-empty">
+          <h3>No available responders</h3>
+          <p>Set a unit to Available or add a new response unit before dispatching.</p>
+          <% if (!staffView) { %>
+            <a class="btn btn-outline btn-sm" href="/admin/units">Manage units</a>
+          <% } %>
+        </div>
+      <% } else { %>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Responder</th>
+                <th scope="col">Type</th>
+                <th scope="col">Contact</th>
+                <th scope="col">Capabilities / notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% availableResponders.forEach(function (unit) { %>
+                <tr>
+                  <td>
+                    <span class="cell-stack">
+                      <strong><%= unit.name %></strong>
+                      <span class="badge unit-available">Available</span>
+                    </span>
+                  </td>
+                  <td><span class="tag"><%= unitKindLabel(unit.kind) %></span></td>
+                  <td><%= unit.contact || '—' %></td>
+                  <td><%= unit.notes || 'No capabilities recorded' %></td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head panel-head-split">
+        <div>
+          <h2>Available units by type</h2>
+          <p>How many units of each type are ready for dispatch right now.</p>
+        </div>
+        <span class="tag"><%= stats.availableUnits %> of <%= stats.totalUnits %> available</span>
+      </div>
+      <% if (unitCapacity.length === 0) { %>
+        <div class="empty-state dispatch-empty">
+          <h3>No units registered</h3>
+          <p>Add ambulances, rescue teams, fire trucks, or other units to start tracking availability.</p>
+          <% if (!staffView) { %>
+            <a class="btn btn-outline btn-sm" href="/admin/units">Manage units</a>
+          <% } %>
+        </div>
+      <% } else { %>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Unit type</th>
+                <th scope="col">Available</th>
+                <th scope="col">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% unitCapacity.forEach(function (kind) { %>
+                <tr>
+                  <td><span class="tag"><%= kind.label %></span></td>
+                  <td><strong><%= kind.available %></strong></td>
+                  <td><%= kind.total %></td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </div>
+
+    <% if (!staffView) { %>
+    <div class="analytics-grid">
+      <section class="chart-card chart-wide">
+        <div class="chart-head">
+          <div>
+            <h2>Requests over the last 14 days</h2>
+            <p class="chart-meta">
+              <%= analytics.trendTotal %> request<%= analytics.trendTotal === 1 ? '' : 's' %> received in this period
+            </p>
+          </div>
+        </div>
+        <svg class="chart-svg" viewBox="0 0 640 140" role="img"
+          aria-label="Bar chart of assistance requests received per day over the last 14 days">
+          <title>Assistance requests received per day over the last 14 days</title>
+          <% const trendPadLeft = 38; %>
+          <% const trendPadRight = 14; %>
+          <% const trendPadTop = 16; %>
+          <% const trendPadBottom = 30; %>
+          <% const trendWidth = 640; %>
+          <% const trendHeight = 140; %>
+          <% const plotWidth = trendWidth - trendPadLeft - trendPadRight; %>
+          <% const plotHeight = trendHeight - trendPadTop - trendPadBottom; %>
+          <% const slot = plotWidth / analytics.days.length; %>
+          <% const barWidth = Math.min(26, slot * 0.62); %>
+          <% for (let tick = 0; tick <= 4; tick += 1) { %>
+            <% const tickY = trendPadTop + plotHeight - (tick / 4) * plotHeight; %>
+            <% const tickValue = (analytics.trendMax / 4) * tick; %>
+            <line class="chart-grid-line" x1="<%= trendPadLeft %>" y1="<%= tickY %>"
+              x2="<%= trendWidth - trendPadRight %>" y2="<%= tickY %>"></line>
+            <text class="chart-axis-label" x="<%= trendPadLeft - 8 %>" y="<%= tickY + 3 %>"
+              text-anchor="end"><%= tickValue %></text>
+          <% } %>
+          <% analytics.days.forEach(function (day, index) { %>
+            <% const barHeight = (day.count / analytics.trendMax) * plotHeight; %>
+            <% const barX = trendPadLeft + slot * index + (slot - barWidth) / 2; %>
+            <% const barY = trendPadTop + plotHeight - barHeight; %>
+            <rect class="chart-bar" x="<%= barX %>" y="<%= barY %>" width="<%= barWidth %>"
+              height="<%= barHeight %>" rx="3">
+              <title><%= day.label %>: <%= day.count %> request<%= day.count === 1 ? '' : 's' %></title>
+            </rect>
+            <% if (index % 3 === 0 || index === analytics.days.length - 1) { %>
+              <text class="chart-axis-label" x="<%= trendPadLeft + slot * index + slot / 2 %>"
+                y="<%= trendHeight - 10 %>" text-anchor="middle"><%= day.label %></text>
+            <% } %>
+          <% }); %>
+        </svg>
+      </section>
+
+      <section class="chart-card">
+        <div class="chart-head">
+          <div>
+            <h2>Status breakdown</h2>
+            <p class="chart-meta">Where requests currently stand</p>
+          </div>
+        </div>
+        <div class="donut-wrap">
+          <svg class="donut-svg" viewBox="0 0 220 220" role="img"
+            aria-label="Donut chart of requests by status">
+            <title>Requests by status</title>
+            <circle class="donut-track" cx="110" cy="110" r="78" fill="none" stroke-width="24"></circle>
+            <% const circumference = 2 * Math.PI * 78; %>
+            <% let dashOffset = 0; %>
+            <% analytics.statuses.forEach(function (status) { %>
+              <% const segment = analytics.total ? (status.count / analytics.total) * circumference : 0; %>
+              <circle class="donut-segment status-<%= status.value %>" cx="110" cy="110" r="78"
+                fill="none" stroke-width="24"
+                stroke-dasharray="<%= segment %> <%= circumference - segment %>"
+                stroke-dashoffset="<%= -dashOffset %>"
+                transform="rotate(-90 110 110)">
+                <title><%= status.label %>: <%= status.count %></title>
+              </circle>
+              <% dashOffset += segment; %>
+            <% }); %>
+            <text class="donut-center-value" x="110" y="106" text-anchor="middle"><%= analytics.total %></text>
+            <text class="donut-center-label" x="110" y="128" text-anchor="middle">request<%= analytics.total === 1 ? '' : 's' %></text>
+          </svg>
+          <% if (analytics.statuses.length > 0) { %>
+            <ul class="chart-legend">
+              <% analytics.statuses.forEach(function (status) { %>
+                <li>
+                  <span class="legend-dot status-<%= status.value %>" aria-hidden="true"></span>
+                  <span><%= status.label %></span>
+                  <span class="legend-count"><%= status.count %> · <%= Math.round((status.count / analytics.total) * 100) %>%</span>
+                </li>
+              <% }); %>
+            </ul>
+          <% } else { %>
+            <p class="chart-empty">No requests yet.</p>
+          <% } %>
+        </div>
+      </section>
+
+      <section class="chart-card">
+        <div class="chart-head">
+          <div>
+            <h2>Requests by type</h2>
+            <p class="chart-meta">Most common kinds of assistance</p>
+          </div>
+        </div>
+        <% if (analytics.categories.length > 0) { %>
+          <% const categoryLabelWidth = 150; %>
+          <% const categoryValueWidth = 56; %>
+          <% const categoryWidth = 640; %>
+          <% const categoryBarArea = categoryWidth - categoryLabelWidth - categoryValueWidth; %>
+          <% const categoryRowHeight = 24; %>
+          <% const categoryHeight = analytics.categories.length * categoryRowHeight; %>
+          <svg class="chart-svg" viewBox="0 0 <%= categoryWidth %> <%= categoryHeight %>" role="img"
+            aria-label="Horizontal bar chart of requests by type of assistance">
+            <title>Requests by type of assistance</title>
+            <% analytics.categories.forEach(function (category, index) { %>
+              <% const rowY = index * categoryRowHeight; %>
+              <% const barWidth = (category.count / analytics.categoryMax) * categoryBarArea; %>
+              <text class="chart-row-label" x="0" y="<%= rowY + categoryRowHeight / 2 %>"
+                dominant-baseline="middle"><%= category.label %></text>
+              <rect class="chart-track" x="<%= categoryLabelWidth %>" y="<%= rowY + 8 %>"
+                width="<%= categoryBarArea %>" height="14" rx="4"></rect>
+              <rect class="chart-bar" x="<%= categoryLabelWidth %>" y="<%= rowY + 8 %>"
+                width="<%= barWidth %>" height="14" rx="4">
+                <title><%= category.label %>: <%= category.count %></title>
+              </rect>
+              <text class="chart-row-value" x="<%= categoryLabelWidth + categoryBarArea + 10 %>"
+                y="<%= rowY + categoryRowHeight / 2 %>" dominant-baseline="middle"><%= category.count %></text>
+            <% }); %>
+          </svg>
+        <% } else { %>
+          <p class="chart-empty">No requests yet.</p>
+        <% } %>
+      </section>
+    </div>
+    <% } %>
+
+    <div class="panel">
+      <form class="toolbar" method="get" action="<%= basePath %>">
+        <div class="toolbar-search">
+          <label for="q" class="sr-only">Search requests</label>
+          <input type="search" id="q" name="q" value="<%= filters.q %>"
+            placeholder="Search reference, name, number, barangay, or summary">
+        </div>
+
+        <div class="toolbar-select">
+          <label for="urgency" class="sr-only">Urgency</label>
+          <select id="urgency" name="urgency">
+            <option value="">All urgency levels</option>
+            <option value="urgent" <%= filters.urgency === 'urgent' ? 'selected' : '' %>>High and critical only</option>
+            <% urgencies.forEach(function (urgency) { %>
+              <option value="<%= urgency.value %>" <%= filters.urgency === urgency.value ? 'selected' : '' %>><%= urgency.label %></option>
+            <% }); %>
+          </select>
+        </div>
+
+        <div class="toolbar-select">
+          <label for="status" class="sr-only">Status</label>
+          <select id="status" name="status">
+            <option value="">All statuses</option>
+            <% statuses.forEach(function (status) { %>
+              <option value="<%= status.value %>" <%= filters.status === status.value ? 'selected' : '' %>><%= status.label %></option>
+            <% }); %>
+          </select>
+        </div>
+
+        <div class="toolbar-select">
+          <label for="category" class="sr-only">Category</label>
+          <select id="category" name="category">
+            <option value="">All types</option>
+            <% categories.forEach(function (category) { %>
+              <option value="<%= category.value %>" <%= filters.category === category.value ? 'selected' : '' %>><%= category.label %></option>
+            <% }); %>
+          </select>
+        </div>
+
+        <div class="toolbar-select">
+          <label for="barangay" class="sr-only">Barangay</label>
+          <select id="barangay" name="barangay">
+            <option value="">All barangays</option>
+            <% barangays.forEach(function (barangay) { %>
+              <option value="<%= barangay %>" <%= filters.barangay === barangay ? 'selected' : '' %>><%= barangay %></option>
+            <% }); %>
+          </select>
+        </div>
+
+        <div class="toolbar-select">
+          <label for="dispatch" class="sr-only">Dispatch</label>
+          <select id="dispatch" name="dispatch">
+            <option value="">All dispatch states</option>
+            <option value="unassigned" <%= filters.dispatch === 'unassigned' ? 'selected' : '' %>>Unassigned only</option>
+            <option value="active" <%= filters.dispatch === 'active' ? 'selected' : '' %>>Active dispatch only</option>
+          </select>
+        </div>
+
+        <button class="btn btn-primary btn-sm" type="submit">Apply</button>
+        <% if (hasFilters) { %>
+          <a class="btn btn-ghost btn-sm" href="<%= basePath %>">Clear</a>
+        <% } %>
+      </form>
+
+      <% if (reports.length === 0) { %>
+        <div class="empty-state">
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8M8 16h5"/>
+            </svg>
+          </div>
+          <% if (hasFilters) { %>
+            <h3>No matching requests</h3>
+            <p>Try a different search term or clear the filters.</p>
+            <a class="btn btn-outline btn-sm" href="<%= basePath %>">Clear filters</a>
+          <% } else { %>
+            <h3>No requests yet</h3>
+            <p>When a resident asks for help, their request will appear here with urgent cases first.</p>
+            <a class="btn btn-outline btn-sm" href="/" target="_blank" rel="noopener">Open the assistance form</a>
+          <% } %>
+        </div>
+      <% } else { %>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Request</th>
+                <th scope="col">Urgency</th>
+                <th scope="col">Type</th>
+                <th scope="col">Where / Who</th>
+                <th scope="col">Status</th>
+                <th scope="col">Dispatch</th>
+                <th scope="col">Received</th>
+                <th scope="col"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% reports.forEach(function (report) { %>
+                <tr>
+                  <td>
+                    <a class="report-link" href="<%= basePath %>/reports/<%= report.id %>"><%= report.subject %></a>
+                    <span class="report-ref"><%= report.reference %></span>
+                  </td>
+                  <td>
+                    <span class="badge urgency-<%= report.urgency %>"><%= urgencyLabel(report.urgency) %></span>
+                  </td>
+                  <td><span class="tag"><%= categoryLabel(report.category) %></span></td>
+                  <td>
+                    <span class="cell-stack">
+                      <span><%= report.barangay || report.location || 'No barangay' %></span>
+                      <% if (report.barangay && report.location) { %>
+                        <span class="muted small"><%= report.location %></span>
+                      <% } %>
+                      <span class="muted small">
+                        <%= report.name || 'Anonymous' %>
+                        <% if (report.phone) { %> · <%= report.phone %><% } %>
+                      </span>
+                    </span>
+                  </td>
+                  <td><span class="badge status-<%= report.status %>"><%= statusLabel(report.status) %></span></td>
+                  <td>
+                    <% if (report.dispatch_status) { %>
+                      <span class="cell-stack">
+                        <span class="badge dispatch-<%= report.dispatch_status %>"><%= dispatchStatusLabel(report.dispatch_status) %></span>
+                        <span class="muted small"><%= report.unit_name %></span>
+                      </span>
+                    <% } else { %>
+                      <span class="muted small">Unassigned</span>
+                    <% } %>
+                  </td>
+                  <td class="nowrap"><%= formatDate(report.created_at) %></td>
+                  <td class="row-actions">
+                    <a class="btn btn-ghost btn-sm" href="<%= basePath %>/reports/<%= report.id %>">Open</a>
+                  </td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pagination">
+          <span class="muted small">Showing <%= firstShown %>–<%= lastShown %> of <%= total %></span>
+          <div class="pagination-links">
+            <% if (page > 1) { %>
+              <a class="btn btn-outline btn-sm" href="<%= pageUrl(page - 1) %>">Previous</a>
+            <% } %>
+            <span class="page-indicator">Page <%= page %> of <%= totalPages %></span>
+            <% if (page < totalPages) { %>
+              <a class="btn btn-outline btn-sm" href="<%= pageUrl(page + 1) %>">Next</a>
+            <% } %>
+          </div>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</section>
+
+<%- include('../partials/footer') %>

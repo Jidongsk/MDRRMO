@@ -1,0 +1,77 @@
+<%- include('../partials/header') %>
+
+<section class="section admin-section">
+  <div class="container narrow">
+    <a class="back-link" href="/admin">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      Back to dashboard
+    </a>
+
+    <div class="page-head">
+      <div>
+        <span class="eyebrow">Admin</span>
+        <h1>Account settings</h1>
+        <p>Manage the MDRRMO responder account for this portal.</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Account</h2>
+      </div>
+      <dl class="meta-list meta-list-inline">
+        <div><dt>Username</dt><dd class="mono"><%= admin.username %></dd></div>
+        <div><dt>Last login</dt><dd><%= formatDate(admin.last_login_at) %></dd></div>
+        <div><dt>Account created</dt><dd><%= formatDate(admin.created_at) %></dd></div>
+      </dl>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Change password</h2>
+        <p>Use at least 10 characters. You will stay signed in after changing it.</p>
+      </div>
+
+      <form method="post" action="/admin/settings/password">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+        <div class="field">
+          <label for="currentPassword">Current password</label>
+          <input type="password" id="currentPassword" name="currentPassword" required
+            autocomplete="current-password"
+            class="<%= errors.currentPassword ? 'is-invalid' : '' %>">
+          <% if (errors.currentPassword) { %><p class="field-error"><%= errors.currentPassword %></p><% } %>
+        </div>
+
+        <div class="form-row">
+          <div class="field">
+            <label for="newPassword">New password</label>
+            <input type="password" id="newPassword" name="newPassword" required
+              minlength="10" autocomplete="new-password"
+              class="<%= errors.newPassword ? 'is-invalid' : '' %>">
+            <% if (errors.newPassword) { %><p class="field-error"><%= errors.newPassword %></p><% } %>
+          </div>
+
+          <div class="field">
+            <label for="confirmPassword">Confirm new password</label>
+            <input type="password" id="confirmPassword" name="confirmPassword" required
+              minlength="10" autocomplete="new-password"
+              class="<%= errors.confirmPassword ? 'is-invalid' : '' %>">
+            <% if (errors.confirmPassword) { %><p class="field-error"><%= errors.confirmPassword %></p><% } %>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Update password</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="notice notice-info">
+      <strong>Security tip</strong>
+      <p>If you ever lose access, run <span class="mono">npm run reset-admin</span> on the server to reset the responder credentials from your <span class="mono">.env</span> file.</p>
+    </div>
+  </div>
+</section>
+
+<%- include('../partials/footer') %>

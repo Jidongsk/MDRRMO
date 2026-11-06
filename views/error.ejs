@@ -1,0 +1,20 @@
+<%- include('partials/header') %>
+
+<section class="section">
+  <div class="container narrow">
+    <div class="error-card">
+      <span class="error-code"><%= status %></span>
+      <h1><%= title %></h1>
+      <p><%= message %></p>
+      <div class="error-actions">
+        <a class="btn btn-primary" href="/">Go to the assistance form</a>
+        <a class="btn btn-outline" href="/track">Track a request</a>
+        <% if (adminUser && path.startsWith('/admin')) { %>
+          <a class="btn btn-ghost" href="/admin">Open dashboard</a>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</section>
+
+<%- include('partials/footer') %>

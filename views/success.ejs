@@ -1,0 +1,40 @@
+<%- include('partials/header') %>
+
+<section class="section">
+  <div class="container narrow">
+    <div class="success-card">
+      <div class="success-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+      </div>
+      <span class="eyebrow">Request received</span>
+      <h1>We have your request.</h1>
+      <p class="success-lede">
+        <strong><%= report.subject %></strong> has been sent to MDRRMO responders.
+      </p>
+
+      <div class="success-tags">
+        <span class="tag"><%= categoryLabel(report.category) %></span>
+        <span class="badge urgency-<%= report.urgency %>"><%= urgencyLabel(report.urgency) %> urgency</span>
+      </div>
+
+      <div class="reference-box">
+        <span class="reference-label">Your reference code</span>
+        <div class="reference-code" data-reference><%= report.reference %></div>
+        <button class="btn btn-outline btn-sm" type="button" data-copy-reference>Copy code</button>
+      </div>
+
+      <p class="muted">
+        Keep this code safe and your phone nearby. Use it to
+        <a href="/track?reference=<%= report.reference %>">check the status of your request</a>
+        at any time.
+      </p>
+
+      <div class="success-actions">
+        <a class="btn btn-primary" href="/track?reference=<%= report.reference %>">Track this request</a>
+        <a class="btn btn-ghost" href="/">Send another request</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<%- include('partials/footer') %>

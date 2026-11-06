@@ -1,0 +1,193 @@
+<%- include('partials/header') %>
+
+<section class="section responder-section">
+  <div class="container narrow">
+    <div class="page-head">
+      <span class="eyebrow">Responder dispatch</span>
+      <h1><%= dispatch.subject %></h1>
+      <p>Use this private link to accept, update, and close the response for <strong><%= dispatch.reference %></strong>.</p>
+    </div>
+
+    <div class="panel responder-card">
+      <div class="panel-head panel-head-split">
+        <div>
+          <span class="dispatch-label">Assigned unit</span>
+          <h2><%= dispatch.unit_name %></h2>
+          <p><%= unitKindLabel(dispatch.unit_kind) %><% if (dispatch.unit_contact) { %> · <a href="tel:<%= dispatch.unit_contact %>"><%= dispatch.unit_contact %></a><% } %></p>
+        </div>
+        <span class="badge badge-lg dispatch-<%= dispatch.status %>">
+          <%= dispatch.declined_at ? 'Declined' : dispatchStatusLabel(dispatch.status) %>
+        </span>
+      </div>
+
+      <% if (dispatch.status === 'completed') { %>
+        <div class="notice notice-success">
+          <strong>Response completed.</strong>
+          <p><%= dispatch.outcome ? outcomeLabel(dispatch.outcome) : 'No outcome was recorded.' %></p>
+          <% if (dispatch.outcome_notes) { %><p class="pre-wrap"><%= dispatch.outcome_notes %></p><% } %>
+        </div>
+      <% } else if (dispatch.status === 'cancelled') { %>
+        <div class="notice <%= dispatch.declined_at ? 'notice-error' : 'notice-info' %>">
+          <strong><%= dispatch.declined_at ? 'This dispatch was declined.' : 'This dispatch was cancelled by the dispatcher.' %></strong>
+          <% if (dispatch.declined_at) { %><p>Reason: <%= dispatch.decline_reason || 'Not provided' %></p><% } %>
+          <% if (dispatch.cancel_reason) { %><p>Reason: <%= dispatch.cancel_reason %></p><% } %>
+        </div>
+      <% } else if (canAccept) { %>
+        <div class="notice notice-info">
+          <strong>Awaiting your acceptance.</strong>
+          <p>Confirm that your unit can respond. The dispatcher and resident will see that you accepted.</p>
+        </div>
+      <% } else if (dispatch.acknowledged_at) { %>
+        <div class="notice notice-success">
+          <strong>Accepted by <%= dispatch.acknowledged_by %></strong>
+          <p><%= formatDate(dispatch.acknowledged_at) %></p>
+        </div>
+      <% } %>
+
+      <dl class="meta-list meta-list-inline responder-meta">
+        <div><dt>Assigned</dt><dd><%= formatDate(dispatch.assigned_at) %></dd></div>
+        <div><dt>ETA</dt><dd><%= dispatch.eta_at ? formatDate(dispatch.eta_at) : 'Not set' %></dd></div>
+        <% if (dispatch.en_route_at) { %><div><dt>En route</dt><dd><%= formatDate(dispatch.en_route_at) %></dd></div><% } %>
+        <% if (dispatch.arrived_at) { %><div><dt>On scene</dt><dd><%= formatDate(dispatch.arrived_at) %></dd></div><% } %>
+        <% if (dispatch.completed_at) { %><div><dt>Completed</dt><dd><%= formatDate(dispatch.completed_at) %></dd></div><% } %>
+        <% if (dispatch.cancelled_at) { %><div><dt>Cancelled</dt><dd><%= formatDate(dispatch.cancelled_at) %></dd></div><% } %>
+      </dl>
+
+      <% if (dispatch.notes) { %>
+        <p class="dispatch-notes"><strong>Dispatch note:</strong> <%= dispatch.notes %></p>
+      <% } %>
+
+      <div class="responder-report">
+        <h3>Request details</h3>
+        <div class="meta-row">
+          <span class="badge urgency-<%= dispatch.urgency %>"><%= urgencyLabel(dispatch.urgency) %> urgency</span>
+          <span class="tag"><%= categoryLabel(dispatch.category) %></span>
+          <span class="tag"><%= dispatch.barangay || dispatch.location || 'Location not provided' %></span>
+        </div>
+        <% if (dispatch.barangay && dispatch.location) { %>
+          <p class="muted small"><strong>Landmark:</strong> <%= dispatch.location %></p>
+        <% } %>
+        <dl class="meta-list meta-list-inline detail-meta">
+          <div><dt>Resident</dt><dd><%= dispatch.report_name || 'Anonymous' %></dd></div>
+          <div><dt>Contact</dt><dd><% if (dispatch.report_phone) { %><a href="tel:<%= dispatch.report_phone %>"><%= dispatch.report_phone %></a><% } else { %>Not provided<% } %></dd></div>
+          <div><dt>People affected</dt><dd><%= dispatch.people_affected || 'Not specified' %></dd></div>
+          <div><dt>Received</dt><dd><%= formatDate(dispatch.report_created_at) %></dd></div>
+        </dl>
+        <div class="message-body pre-wrap"><%= dispatch.message %></div>
+        <% if (dispatch.admin_response) { %>
+          <div class="response-box">
+            <span class="response-label">Public update sent to the resident</span>
+            <p class="pre-wrap"><%= dispatch.admin_response %></p>
+          </div>
+        <% } %>
+      </div>
+
+      <% if (active) { %>
+        <div class="responder-actions">
+          <h3>Responder actions</h3>
+
+          <% if (canAccept) { %>
+            <form method="post" action="/respond/<%= dispatch.responder_token %>/accept" class="responder-form">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <div class="field">
+                <label for="responder_name">Your name</label>
+                <input type="text" id="responder_name" name="responder_name" required minlength="2" maxlength="80" autocomplete="name" placeholder="Name of the responder accepting">
+              </div>
+              <button class="btn btn-primary" type="submit">Accept dispatch</button>
+            </form>
+          <% } else if (dispatch.status === 'assigned') { %>
+            <form method="post" action="/respond/<%= dispatch.responder_token %>/status" class="inline-form">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="status" value="en_route">
+              <button class="btn btn-primary" type="submit">Start response (en route)</button>
+            </form>
+          <% } else if (dispatch.status === 'en_route') { %>
+            <form method="post" action="/respond/<%= dispatch.responder_token %>/status" class="inline-form">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="status" value="on_scene">
+              <button class="btn btn-primary" type="submit">Mark on scene</button>
+            </form>
+          <% } else if (dispatch.status === 'on_scene') { %>
+            <form method="post" action="/respond/<%= dispatch.responder_token %>/status" class="responder-form">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="status" value="completed">
+              <div class="field">
+                <label for="outcome">What happened?</label>
+                <select id="outcome" name="outcome" required>
+                  <option value="" disabled selected>Choose an outcome</option>
+                  <% DISPATCH_OUTCOMES.forEach(function (outcome) { %>
+                    <option value="<%= outcome.value %>"><%= outcome.label %></option>
+                  <% }); %>
+                </select>
+              </div>
+              <div class="field">
+                <label for="outcome_notes">Outcome notes <span class="optional">(optional)</span></label>
+                <textarea id="outcome_notes" name="outcome_notes" rows="3" maxlength="1000"
+                  placeholder="What was done, where the resident was taken, or why the response could not be completed."></textarea>
+              </div>
+              <button class="btn btn-primary" type="submit">Complete response</button>
+            </form>
+          <% } %>
+
+          <% if (canDecline) { %>
+            <form method="post" action="/respond/<%= dispatch.responder_token %>/decline" class="responder-form responder-decline">
+              <div class="field">
+                <label for="reason">Cannot respond? Give a reason</label>
+                <textarea id="reason" name="reason" rows="2" required minlength="3" maxlength="500"
+                  placeholder="Example: unit already committed to another emergency"></textarea>
+              </div>
+              <button class="btn btn-danger" type="submit">Decline dispatch</button>
+            </form>
+          <% } %>
+        </div>
+      <% } %>
+
+      <ol class="timeline timeline-compact responder-timeline">
+        <li class="timeline-item">
+          <span class="timeline-dot" aria-hidden="true"></span>
+          <div>
+            <p>Unit assigned</p>
+            <span class="muted small"><%= formatDate(dispatch.assigned_at) %></span>
+          </div>
+        </li>
+        <% if (dispatch.acknowledged_at) { %>
+          <li class="timeline-item">
+            <span class="timeline-dot" aria-hidden="true"></span>
+            <div>
+              <p>Accepted by <%= dispatch.acknowledged_by %></p>
+              <span class="muted small"><%= formatDate(dispatch.acknowledged_at) %></span>
+            </div>
+          </li>
+        <% } %>
+        <% if (dispatch.en_route_at) { %>
+          <li class="timeline-item">
+            <span class="timeline-dot" aria-hidden="true"></span>
+            <div><p>En route</p><span class="muted small"><%= formatDate(dispatch.en_route_at) %></span></div>
+          </li>
+        <% } %>
+        <% if (dispatch.arrived_at) { %>
+          <li class="timeline-item">
+            <span class="timeline-dot" aria-hidden="true"></span>
+            <div><p>On scene</p><span class="muted small"><%= formatDate(dispatch.arrived_at) %></span></div>
+          </li>
+        <% } %>
+        <% if (dispatch.completed_at) { %>
+          <li class="timeline-item">
+            <span class="timeline-dot" aria-hidden="true"></span>
+            <div><p>Completed<% if (dispatch.outcome) { %> · <%= outcomeLabel(dispatch.outcome) %><% } %></p><span class="muted small"><%= formatDate(dispatch.completed_at) %></span></div>
+          </li>
+        <% } %>
+        <% if (dispatch.cancelled_at) { %>
+          <li class="timeline-item">
+            <span class="timeline-dot" aria-hidden="true"></span>
+            <div><p><%= dispatch.declined_at ? 'Declined' : 'Cancelled' %></p><span class="muted small"><%= formatDate(dispatch.cancelled_at) %></span></div>
+          </li>
+        <% } %>
+      </ol>
+
+      <p class="muted small responder-security">This link is unique to this dispatch. Do not share it or post it publicly.</p>
+    </div>
+  </div>
+</section>
+
+<%- include('partials/footer') %>

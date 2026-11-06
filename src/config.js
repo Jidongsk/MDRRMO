@@ -1,0 +1,28 @@
+const path = require('path');
+
+require('dotenv').config({ path: path.resolve(__dirname, '..', '.env') });
+
+const root = path.resolve(__dirname, '..');
+const env = process.env.NODE_ENV || 'development';
+const defaultSecret = 'dev-only-insecure-secret-change-me';
+
+const config = {
+  root,
+  env,
+  isProduction: env === 'production',
+  port: Number(process.env.PORT) || 3000,
+  sessionSecret: process.env.SESSION_SECRET || defaultSecret,
+  sessionMaxAgeMs: 8 * 60 * 60 * 1000,
+  adminUsername: process.env.ADMIN_USERNAME || 'admin',
+  adminPassword: process.env.ADMIN_PASSWORD || 'ChangeMe123!',
+  staffUsername: process.env.STAFF_USERNAME || 'staff',
+  staffPassword: process.env.STAFF_PASSWORD || 'ChangeMeStaff123!',
+  databasePath: path.resolve(root, process.env.DATABASE_PATH || 'data/reports.db'),
+};
+
+if (config.isProduction && config.sessionSecret === defaultSecret) {
+  console.error('FATAL: SESSION_SECRET must be set to a strong random value in production.');
+  process.exit(1);
+}
+
+module.exports = config;

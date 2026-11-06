@@ -1,0 +1,9 @@
+<% if (flash) { %>
+  <div class="container">
+    <div class="flash flash-<%= flash.type %>" role="status" data-flash>
+      <span class="flash-dot" aria-hidden="true"></span>
+      <span class="flash-message"><%= flash.message %></span>
+      <button type="button" class="flash-close" aria-label="Dismiss message" data-flash-close>&times;</button>
+    </div>
+  </div>
+<% } %>

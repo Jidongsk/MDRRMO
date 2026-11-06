@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="description" content="MDRRMO disaster assistance: request rescue, medical help, food, water, shelter, or report a hazard in your area.">
+  <% if (typeof noindex !== 'undefined' && noindex) { %><meta name="robots" content="noindex, nofollow"><% } %>
+  <% if (typeof refreshSeconds !== 'undefined' && refreshSeconds) { %><meta http-equiv="refresh" content="<%= refreshSeconds %>"><% } %>
+  <title><%= title %> · MDRRMO</title>
+  <link rel="icon" href="/images/logo.png" type="image/png">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <a class="emergency-strip" href="tel:911">
+    <span class="container emergency-inner">
+      <span class="emergency-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>
+          <path d="M12 9v4M12 17h.01"/>
+        </svg>
+      </span>
+      <span class="emergency-text">
+        <strong>Life-threatening emergency?</strong> Call 911 immediately.
+      </span>
+      <span class="emergency-action">Call 911</span>
+    </span>
+  </a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/" aria-label="MDRRMO disaster assistance home">
+        <span class="brand-mark" aria-hidden="true">
+          <img src="/images/logo.png" alt="" width="44" height="44">
+        </span>
+        <span class="brand-text">
+          MDRRMO
+          <span class="brand-sub">Disaster assistance</span>
+        </span>
+      </a>
+
+      <nav class="main-nav" aria-label="Main">
+        <% if (!path.startsWith('/admin') && !path.startsWith('/staff')) { %>
+          <a class="nav-link <%= path === '/' ? 'is-active' : '' %>" href="/">Request help</a>
+          <a class="nav-link <%= path.startsWith('/track') ? 'is-active' : '' %>" href="/track">Track request</a>
+        <% } %>
+        <% if (adminUser && adminUser.role === 'admin' && path.startsWith('/admin')) { %>
+          <a class="nav-link <%= path === '/admin' || path.startsWith('/admin/reports') ? 'is-active' : '' %>" href="/admin">Dashboard</a>
+          <a class="nav-link <%= path.startsWith('/admin/units') ? 'is-active' : '' %>" href="/admin/units">Units</a>
+          <a class="nav-link <%= path === '/admin/settings' ? 'is-active' : '' %>" href="/admin/settings">Settings</a>
+        <% } %>
+        <% if (adminUser && adminUser.role === 'staff' && path.startsWith('/staff')) { %>
+          <a class="nav-link <%= path === '/staff' || path.startsWith('/staff/reports') ? 'is-active' : '' %>" href="/staff">Dispatch board</a>
+        <% } %>
+      </nav>
+
+      <div class="header-actions">
+        <% if (adminUser) { %>
+          <span class="admin-chip" title="Signed in as <%= adminUser.username %>">
+            <span class="admin-dot" aria-hidden="true"></span>
+            <%= adminUser.username %>
+          </span>
+          <form method="post" action="/admin/logout" class="inline-form">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="btn btn-outline btn-sm" type="submit">Log out</button>
+          </form>
+        <% } else { %>
+          <a class="btn btn-primary btn-sm" href="/admin/login">Staff login</a>
+        <% } %>
+      </div>
+    </div>
+  </header>
+
+  <%- include('flash') %>
+
+  <main id="main">

@@ -1,0 +1,167 @@
+<%- include('../partials/header') %>
+
+<section class="section admin-section">
+  <div class="container">
+    <a class="back-link" href="/admin">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      Back to dispatch board
+    </a>
+
+    <div class="page-head">
+      <div>
+        <span class="eyebrow">MDRRMO dispatch operations</span>
+        <h1>Response units</h1>
+        <p>Register the teams and vehicles that can be assigned to assistance requests.</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Add a response unit</h2>
+        <p>Only available units can be assigned. Units become deployed automatically when dispatched.</p>
+      </div>
+
+      <form method="post" action="/admin/units">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+        <div class="form-row">
+          <div class="field">
+            <label for="name">Unit name <span class="req">*</span></label>
+            <input
+              type="text" id="name" name="name" maxlength="60" required
+              value="<%= values.name || '' %>"
+              class="<%= errors.name ? 'is-invalid' : '' %>"
+              aria-invalid="<%= errors.name ? 'true' : 'false' %>"
+              placeholder="e.g. Rescue Team 1">
+            <% if (errors.name) { %><p class="field-error"><%= errors.name %></p><% } %>
+          </div>
+
+          <div class="field">
+            <label for="kind">Unit type <span class="req">*</span></label>
+            <select id="kind" name="kind" required class="<%= errors.kind ? 'is-invalid' : '' %>">
+              <option value="" disabled <%= values.kind ? '' : 'selected' %>>Choose a type</option>
+              <% UNIT_KINDS.forEach(function (kind) { %>
+                <option value="<%= kind.value %>" <%= values.kind === kind.value ? 'selected' : '' %>><%= kind.label %></option>
+              <% }); %>
+            </select>
+            <% if (errors.kind) { %><p class="field-error"><%= errors.kind %></p><% } %>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="field">
+            <label for="contact">Contact / radio call sign <span class="optional">(optional)</span></label>
+            <input
+              type="text" id="contact" name="contact" maxlength="40"
+              value="<%= values.contact || '' %>"
+              class="<%= errors.contact ? 'is-invalid' : '' %>"
+              aria-invalid="<%= errors.contact ? 'true' : 'false' %>"
+              placeholder="e.g. 0917 123 4567 or Base 2">
+            <% if (errors.contact) { %><p class="field-error"><%= errors.contact %></p><% } %>
+          </div>
+
+          <div class="field">
+            <label for="status">Initial status</label>
+            <select id="status" name="status" class="<%= errors.status ? 'is-invalid' : '' %>">
+              <% UNIT_STATUSES.forEach(function (status) { %>
+                <% if (status.value !== 'deployed') { %>
+                  <option value="<%= status.value %>" <%= (values.status || 'available') === status.value ? 'selected' : '' %>><%= status.label %></option>
+                <% } %>
+              <% }); %>
+            </select>
+            <% if (errors.status) { %><p class="field-error"><%= errors.status %></p><% } %>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="notes">Notes <span class="optional">(optional)</span></label>
+          <textarea id="notes" name="notes" rows="3" maxlength="500"
+            class="<%= errors.notes ? 'is-invalid' : '' %>"
+            placeholder="Equipment, capacity, or coverage notes."><%= values.notes || '' %></textarea>
+          <% if (errors.notes) { %><p class="field-error"><%= errors.notes %></p><% } %>
+        </div>
+
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Add unit</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head panel-head-split">
+        <div>
+          <h2>Registered units</h2>
+          <p>Set a unit off duty when it cannot respond. Active dispatches must be completed or cancelled first.</p>
+        </div>
+        <span class="tag"><%= units.length %> unit<%= units.length === 1 ? '' : 's' %></span>
+      </div>
+
+      <% if (units.length === 0) { %>
+        <div class="empty-state">
+          <h3>No response units yet</h3>
+          <p>Add your first rescue, medical, fire, or relief unit above before dispatching a request.</p>
+        </div>
+      <% } else { %>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Unit</th>
+                <th scope="col">Type</th>
+                <th scope="col">Contact</th>
+                <th scope="col">Status</th>
+                <th scope="col">Assignment</th>
+                <th scope="col">Update availability</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% units.forEach(function (unit) { %>
+                <tr>
+                  <td>
+                    <span class="cell-stack">
+                      <strong><%= unit.name %></strong>
+                      <% if (unit.notes) { %><span class="muted small"><%= unit.notes %></span><% } %>
+                    </span>
+                  </td>
+                  <td><span class="tag"><%= unitKindLabel(unit.kind) %></span></td>
+                  <td><%= unit.contact || '—' %></td>
+                  <td><span class="badge unit-<%= unit.status %>"><%= unitStatusLabel(unit.status) %></span></td>
+                  <td>
+                    <% if (unit.dispatch_id) { %>
+                      <span class="cell-stack">
+                        <span class="badge dispatch-<%= unit.dispatch_status %>"><%= dispatchStatusLabel(unit.dispatch_status) %></span>
+                        <a class="small" href="/admin/reports/<%= unit.report_id %>"><%= unit.reference %></a>
+                      </span>
+                    <% } else { %>
+                      <span class="muted small">Not assigned</span>
+                    <% } %>
+                  </td>
+                  <td>
+                    <% if (unit.dispatch_id) { %>
+                      <span class="muted small">In use — finish the dispatch first.</span>
+                    <% } else { %>
+                      <form method="post" action="/admin/units/<%= unit.id %>/status" class="inline-status-form">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <label class="sr-only" for="unit-status-<%= unit.id %>">Status for <%= unit.name %></label>
+                        <select id="unit-status-<%= unit.id %>" name="status">
+                          <% UNIT_STATUSES.forEach(function (status) { %>
+                            <% if (status.value !== 'deployed') { %>
+                              <option value="<%= status.value %>" <%= unit.status === status.value ? 'selected' : '' %>><%= status.label %></option>
+                            <% } %>
+                          <% }); %>
+                        </select>
+                        <button class="btn btn-ghost btn-sm" type="submit">Save</button>
+                      </form>
+                    <% } %>
+                  </td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</section>
+
+<%- include('../partials/footer') %>
