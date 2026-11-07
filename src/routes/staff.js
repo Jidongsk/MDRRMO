@@ -23,6 +23,7 @@ router.get('/', (req, res) => {
 
   return res.render('admin/dashboard', {
     title: 'Staff dispatch board',
+    refreshSeconds: 30,
     ...board,
     staffView: true,
     basePath: '/staff',

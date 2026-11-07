@@ -321,6 +321,7 @@ router.get('/', (req, res) => {
 
   res.render('admin/dashboard', {
     title: 'Assistance requests',
+    refreshSeconds: 30,
     reports,
     stats,
     analytics: {

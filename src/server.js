@@ -94,6 +94,13 @@ app.use((req, res, next) => {
 
 app.use(csrfProtection);
 
+app.use((req, res, next) => {
+  if (req.path.startsWith('/admin') || req.path.startsWith('/staff')) {
+    res.set('Cache-Control', 'no-store');
+  }
+  next();
+});
+
 app.locals.CATEGORIES = CATEGORIES;
 app.locals.URGENCIES = URGENCIES;
 app.locals.STATUSES = STATUSES;

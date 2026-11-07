@@ -1,6 +1,6 @@
 <%- include('../partials/header') %>
-<% const basePath = typeof basePath !== 'undefined' ? basePath : '/admin'; %>
-<% const staffView = typeof staffView !== 'undefined' && staffView; %>
+<% const basePath = typeof locals.basePath === 'string' ? locals.basePath : '/admin'; %>
+<% const staffView = Boolean(locals.staffView); %>
 
 <section class="section admin-section">
   <div class="container">
