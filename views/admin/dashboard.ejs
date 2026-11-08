@@ -2,7 +2,7 @@
 <% const basePath = typeof locals.basePath === 'string' ? locals.basePath : '/admin'; %>
 <% const staffView = Boolean(locals.staffView); %>
 
-<section class="section admin-section">
+<section class="section admin-section" data-live-board data-live-seconds="<%= liveRefreshSeconds %>">
   <div class="container">
     <div class="page-head">
       <div>
@@ -75,7 +75,10 @@
           <h2>Active dispatches</h2>
           <p>Response units currently assigned to an open request.</p>
         </div>
-        <a class="btn btn-outline btn-sm" href="<%= basePath %>?dispatch=unassigned">Show unassigned</a>
+        <div class="live-board-actions">
+          <span class="live-indicator"><span class="live-dot" aria-hidden="true"></span> Live · updates every <%= liveRefreshSeconds %>s</span>
+          <a class="btn btn-outline btn-sm" href="<%= basePath %>?dispatch=unassigned">Show unassigned</a>
+        </div>
       </div>
       <div class="dispatch-metrics">
         <div>
@@ -123,7 +126,12 @@
                     <a class="report-link" href="<%= basePath %>/reports/<%= dispatch.report_id %>"><%= dispatch.subject %></a>
                     <span class="report-ref"><%= dispatch.reference %></span>
                   </td>
-                  <td><%= dispatch.barangay || 'Not provided' %></td>
+                  <td>
+                    <%= dispatch.barangay || 'Not provided' %>
+                    <% if (hasCoordinates(dispatch.latitude, dispatch.longitude)) { %>
+                      <a class="small location-links" href="<%= mapUrl(dispatch.latitude, dispatch.longitude) %>" target="_blank" rel="noopener">Map</a>
+                    <% } %>
+                  </td>
                   <td>
                     <span class="cell-stack">
                       <span><%= dispatch.unit_name %></span>
@@ -429,6 +437,7 @@
             <option value="">All dispatch states</option>
             <option value="unassigned" <%= filters.dispatch === 'unassigned' ? 'selected' : '' %>>Unassigned only</option>
             <option value="active" <%= filters.dispatch === 'active' ? 'selected' : '' %>>Active dispatch only</option>
+            <option value="reassign" <%= filters.dispatch === 'reassign' ? 'selected' : '' %>>Needs reassignment</option>
           </select>
         </div>
 
@@ -487,6 +496,9 @@
                       <% if (report.barangay && report.location) { %>
                         <span class="muted small"><%= report.location %></span>
                       <% } %>
+                      <% if (hasCoordinates(report.latitude, report.longitude)) { %>
+                        <a class="small location-links" href="<%= mapUrl(report.latitude, report.longitude) %>" target="_blank" rel="noopener">Map pin</a>
+                      <% } %>
                       <span class="muted small">
                         <%= report.name || 'Anonymous' %>
                         <% if (report.phone) { %> · <%= report.phone %><% } %>
@@ -498,7 +510,9 @@
                     <% if (report.dispatch_status) { %>
                       <span class="cell-stack">
                         <span class="badge dispatch-<%= report.dispatch_status %>"><%= dispatchStatusLabel(report.dispatch_status) %></span>
-                        <span class="muted small"><%= report.unit_name %></span>
+                        <span class="muted small">
+                          <%= report.active_dispatch_count > 1 ? `${report.active_dispatch_count} units active` : report.unit_name %>
+                        </span>
                       </span>
                     <% } else { %>
                       <span class="muted small">Unassigned</span>

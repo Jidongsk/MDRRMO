@@ -29,4 +29,39 @@ function clientIp(req) {
   return (req.ip || req.socket?.remoteAddress || '').replace(/^::ffff:/, '') || null;
 }
 
-module.exports = { generateReference, formatDate, truncate, clientIp };
+function hasCoordinates(latitude, longitude) {
+  const lat = Number(latitude);
+  const lng = Number(longitude);
+  return Number.isFinite(lat) && Number.isFinite(lng)
+    && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+}
+
+function formatCoordinates(latitude, longitude) {
+  if (!hasCoordinates(latitude, longitude)) return '';
+  return `${Number(latitude).toFixed(5)}, ${Number(longitude).toFixed(5)}`;
+}
+
+function mapUrl(latitude, longitude) {
+  if (!hasCoordinates(latitude, longitude)) return null;
+  const lat = Number(latitude).toFixed(6);
+  const lng = Number(longitude).toFixed(6);
+  return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=17/${lat}/${lng}`;
+}
+
+function directionsUrl(latitude, longitude) {
+  if (!hasCoordinates(latitude, longitude)) return null;
+  const lat = Number(latitude).toFixed(6);
+  const lng = Number(longitude).toFixed(6);
+  return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+}
+
+module.exports = {
+  generateReference,
+  formatDate,
+  truncate,
+  clientIp,
+  hasCoordinates,
+  formatCoordinates,
+  mapUrl,
+  directionsUrl,
+};

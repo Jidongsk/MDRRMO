@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0f172a">
   <meta name="description" content="MDRRMO disaster assistance: request rescue, medical help, food, water, shelter, or report a hazard in your area.">
   <% if (typeof noindex !== 'undefined' && noindex) { %><meta name="robots" content="noindex, nofollow"><% } %>
-  <% if (typeof refreshSeconds !== 'undefined' && refreshSeconds) { %><meta http-equiv="refresh" content="<%= refreshSeconds %>"><% } %>
+  <% if (typeof refreshSeconds !== 'undefined' && refreshSeconds && !(typeof liveBoard !== 'undefined' && liveBoard)) { %><meta http-equiv="refresh" content="<%= refreshSeconds %>"><% } %>
   <title><%= title %> · MDRRMO</title>
   <link rel="icon" href="/images/logo.png" type="image/png">
   <link rel="stylesheet" href="/css/style.css">

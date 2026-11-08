@@ -31,6 +31,8 @@ db.exec(`
     phone TEXT,
     email TEXT,
     location TEXT,
+    latitude REAL,
+    longitude REAL,
     category TEXT NOT NULL,
     urgency TEXT NOT NULL DEFAULT 'medium',
     people_affected INTEGER,
@@ -101,9 +103,6 @@ db.exec(`
 
   CREATE INDEX IF NOT EXISTS idx_dispatches_report ON dispatches (report_id, created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_dispatches_unit ON dispatches (unit_id, created_at DESC);
-  CREATE UNIQUE INDEX IF NOT EXISTS idx_one_active_dispatch_per_report
-    ON dispatches (report_id)
-    WHERE status IN ('assigned', 'en_route', 'on_scene');
   CREATE UNIQUE INDEX IF NOT EXISTS idx_one_active_dispatch_per_unit
     ON dispatches (unit_id)
     WHERE status IN ('assigned', 'en_route', 'on_scene');
@@ -127,6 +126,8 @@ function migrateReports() {
     ['phone', 'TEXT'],
     ['barangay', 'TEXT'],
     ['location', 'TEXT'],
+    ['latitude', 'REAL'],
+    ['longitude', 'REAL'],
     ['urgency', "TEXT NOT NULL DEFAULT 'medium'"],
     ['people_affected', 'INTEGER'],
     ['photo_path', 'TEXT'],
@@ -175,6 +176,7 @@ function migrateDispatches() {
   db.exec(`
     CREATE UNIQUE INDEX IF NOT EXISTS idx_dispatches_responder_token
       ON dispatches (responder_token);
+    DROP INDEX IF EXISTS idx_one_active_dispatch_per_report;
   `);
 }
 

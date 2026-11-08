@@ -1,5 +1,5 @@
 const {
-  activeDispatchFor,
+  activeDispatchesFor,
   latestDispatchFor,
   availableUnits,
   nextDispatchStatuses,
@@ -25,19 +25,32 @@ function buildReportView(db, req, id) {
   const report = loadReport(db, id);
   if (!report) return null;
 
-  const activeDispatch = activeDispatchFor(db, report.id);
-  const latestDispatch = latestDispatchFor(db, report.id);
-  const responderUrl = activeDispatch && activeDispatch.responder_token
-    ? `${req.protocol}://${req.get('host')}/respond/${activeDispatch.responder_token}`
-    : null;
+  const origin = `${req.protocol}://${req.get('host')}`;
+  const activeDispatches = activeDispatchesFor(db, report.id).map((dispatch) => {
+    const responderUrl = dispatch.responder_token
+      ? `${origin}/respond/${dispatch.responder_token}`
+      : null;
+    const shareMessage = responderUrl
+      ? `MDRRMO dispatch for ${report.reference}: ${dispatch.unit_name}. Accept and update the response here: ${responderUrl}`
+      : '';
+
+    return {
+      ...dispatch,
+      responderUrl,
+      shareMessage,
+      smsUrl: shareMessage ? `sms:?&body=${encodeURIComponent(shareMessage)}` : null,
+      emailUrl: shareMessage
+        ? `mailto:?subject=${encodeURIComponent(`MDRRMO dispatch ${report.reference}`)}&body=${encodeURIComponent(shareMessage)}`
+        : null,
+      nextStatuses: nextDispatchStatuses(dispatch.status),
+    };
+  });
 
   return {
     report,
     events: timelineFor(db, report.id),
-    activeDispatch,
-    latestDispatch,
-    responderUrl,
-    nextDispatchStatuses: activeDispatch ? nextDispatchStatuses(activeDispatch.status) : [],
+    activeDispatches,
+    latestDispatch: latestDispatchFor(db, report.id),
     availableUnits: availableUnits(db),
   };
 }

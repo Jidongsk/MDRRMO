@@ -67,6 +67,16 @@
         <% if (dispatch.barangay && dispatch.location) { %>
           <p class="muted small"><strong>Landmark:</strong> <%= dispatch.location %></p>
         <% } %>
+        <% if (hasCoordinates(dispatch.latitude, dispatch.longitude)) { %>
+          <p class="muted small">
+            <strong>Map pin:</strong>
+            <span class="mono"><%= formatCoordinates(dispatch.latitude, dispatch.longitude) %></span>
+            <span class="location-links">
+              <a href="<%= mapUrl(dispatch.latitude, dispatch.longitude) %>" target="_blank" rel="noopener">View map</a>
+              <a href="<%= directionsUrl(dispatch.latitude, dispatch.longitude) %>" target="_blank" rel="noopener">Get directions</a>
+            </span>
+          </p>
+        <% } %>
         <dl class="meta-list meta-list-inline detail-meta">
           <div><dt>Resident</dt><dd><%= dispatch.report_name || 'Anonymous' %></dd></div>
           <div><dt>Contact</dt><dd><% if (dispatch.report_phone) { %><a href="tel:<%= dispatch.report_phone %>"><%= dispatch.report_phone %></a><% } else { %>Not provided<% } %></dd></div>

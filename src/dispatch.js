@@ -27,6 +27,21 @@ function activeDispatchFor(db, reportId) {
   `).get(reportId);
 }
 
+function activeDispatchesFor(db, reportId) {
+  return db.prepare(`
+    SELECT d.*, u.name AS unit_name, u.kind AS unit_kind, u.contact AS unit_contact,
+           a.username AS assigned_by_username
+    FROM dispatches d
+    JOIN response_units u ON u.id = d.unit_id
+    LEFT JOIN admins a ON a.id = d.assigned_by
+    WHERE d.report_id = ? AND d.status IN (${ACTIVE_SQL})
+    ORDER BY
+      CASE d.status WHEN 'on_scene' THEN 0 WHEN 'en_route' THEN 1 ELSE 2 END,
+      d.assigned_at ASC,
+      d.id ASC
+  `).all(reportId);
+}
+
 function latestDispatchFor(db, reportId) {
   return db.prepare(`
     SELECT d.*, u.name AS unit_name, u.kind AS unit_kind, u.contact AS unit_contact,
@@ -44,7 +59,8 @@ function dispatchByToken(db, token) {
   return db.prepare(`
     SELECT d.*, u.name AS unit_name, u.kind AS unit_kind, u.contact AS unit_contact,
            r.id AS report_id, r.reference, r.name AS report_name, r.phone AS report_phone,
-           r.barangay, r.location, r.category, r.urgency, r.people_affected,
+           r.barangay, r.location, r.latitude, r.longitude,
+           r.category, r.urgency, r.people_affected,
            r.subject, r.message, r.status AS report_status, r.admin_response,
            r.created_at AS report_created_at
     FROM dispatches d
@@ -59,6 +75,7 @@ function listActiveDispatches(db) {
     SELECT d.id AS dispatch_id, d.status AS dispatch_status, d.assigned_at, d.eta_at,
            d.acknowledged_at, d.acknowledged_by,
            r.id AS report_id, r.reference, r.subject, r.urgency, r.barangay,
+           r.latitude, r.longitude,
            u.name AS unit_name, u.kind AS unit_kind
     FROM dispatches d
     JOIN reports r ON r.id = d.report_id
@@ -116,9 +133,6 @@ function createDispatch(db, { reportId, unitId, adminId, username, etaMinutes, n
     if (unit.status !== 'available') {
       throw new Error(`${unit.name} is not available for dispatch.`);
     }
-
-    const existing = activeDispatchFor(db, reportId);
-    if (existing) throw new Error('This request already has an active dispatch.');
 
     const now = new Date().toISOString();
     const etaAt = new Date(Date.now() + etaMinutes * 60000).toISOString();
@@ -223,9 +237,16 @@ function advanceDispatch(db, {
     }
 
     const report = db.prepare('SELECT id, status FROM reports WHERE id = ?').get(reportId);
+    const { count: remainingActive } = db.prepare(`
+      SELECT COUNT(*) AS count FROM dispatches
+      WHERE report_id = ? AND status IN (${ACTIVE_SQL})
+    `).get(reportId);
+
     let reportStatus = null;
     if (nextStatus === 'en_route' || nextStatus === 'on_scene') {
       reportStatus = 'in_progress';
+    } else if (remainingActive > 0) {
+      if (report && report.status !== 'in_progress') reportStatus = 'in_progress';
     } else if (nextStatus === 'completed') {
       reportStatus = report && report.status === 'closed' ? null : 'resolved';
     } else if (nextStatus === 'cancelled' && report && report.status === 'in_progress') {
@@ -291,6 +312,7 @@ function acknowledgeDispatch(db, { token, responderName, responderLabel }) {
 
 module.exports = {
   activeDispatchFor,
+  activeDispatchesFor,
   latestDispatchFor,
   dispatchByToken,
   listActiveDispatches,

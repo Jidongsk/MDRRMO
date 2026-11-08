@@ -35,6 +35,8 @@ const emptyReport = {
   email: '',
   barangay: '',
   location: '',
+  latitude: '',
+  longitude: '',
   category: '',
   urgency: 'medium',
   people_affected: '',
@@ -101,7 +103,7 @@ router.post('/reports', submitLimiter, handlePhotoUpload, (req, res, next) => {
     return rejectCsrf(res);
   }
 
-  const { errors, values, isValid } = validateReport(req.body);
+  const { errors, values, coordinates, isValid } = validateReport(req.body);
   if (req.photoError) errors.photo = req.photoError;
 
   if (!isValid || Object.keys(errors).length > 0) {
@@ -125,10 +127,11 @@ router.post('/reports', submitLimiter, handlePhotoUpload, (req, res, next) => {
   try {
     const result = db.prepare(`
       INSERT INTO reports (
-        reference, name, phone, email, barangay, location, category, urgency,
-        people_affected, subject, message, status, photo_path, ip, created_at, updated_at
+        reference, name, phone, email, barangay, location, latitude, longitude,
+        category, urgency, people_affected, subject, message, status, photo_path,
+        ip, created_at, updated_at
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?)
     `).run(
       reference,
       values.name || null,
@@ -136,6 +139,8 @@ router.post('/reports', submitLimiter, handlePhotoUpload, (req, res, next) => {
       values.email || null,
       values.barangay,
       values.location,
+      coordinates.latitude,
+      coordinates.longitude,
       values.category,
       values.urgency,
       peopleAffected,
@@ -179,13 +184,13 @@ router.get('/track', (req, res) => {
   const rawReference = String(req.query.reference || '').trim().toUpperCase();
   let report = null;
   let events = [];
-  let dispatch = null;
+  let dispatches = [];
   let notFound = false;
 
   if (rawReference) {
     report = db.prepare(`
-      SELECT reference, barangay, location, category, urgency, subject, status,
-             admin_response, photo_path, created_at, updated_at
+      SELECT reference, barangay, location, latitude, longitude, category, urgency,
+             subject, status, admin_response, photo_path, created_at, updated_at
       FROM reports WHERE reference = ?
     `).get(rawReference);
 
@@ -198,7 +203,7 @@ router.get('/track', (req, res) => {
         ORDER BY created_at ASC, id ASC
       `).all(rawReference);
 
-      dispatch = db.prepare(`
+      dispatches = db.prepare(`
         SELECT d.status, d.eta_at, d.assigned_at, d.en_route_at, d.arrived_at,
                d.completed_at, d.cancelled_at, d.acknowledged_at, d.outcome,
                d.declined_at, d.decline_reason,
@@ -206,16 +211,20 @@ router.get('/track', (req, res) => {
         FROM dispatches d
         JOIN response_units u ON u.id = d.unit_id
         WHERE d.report_id = (SELECT id FROM reports WHERE reference = ?)
-        ORDER BY d.id DESC
-        LIMIT 1
-      `).get(rawReference);
+        ORDER BY
+          CASE d.status WHEN 'on_scene' THEN 0 WHEN 'en_route' THEN 1
+            WHEN 'assigned' THEN 2 ELSE 3 END,
+          d.id DESC
+        LIMIT 8
+      `).all(rawReference);
     }
   }
 
-  const dispatchIsActive = dispatch
-    && ['assigned', 'en_route', 'on_scene'].includes(dispatch.status);
+  const hasActiveDispatch = dispatches.some(
+    (dispatch) => ['assigned', 'en_route', 'on_scene'].includes(dispatch.status)
+  );
   const refreshSeconds = report && (
-    dispatchIsActive || report.status === 'new' || report.status === 'in_progress'
+    hasActiveDispatch || report.status === 'new' || report.status === 'in_progress'
   ) ? 30 : null;
 
   res.render('track', {
@@ -223,7 +232,7 @@ router.get('/track', (req, res) => {
     reference: rawReference,
     report,
     events,
-    dispatch,
+    dispatches,
     notFound,
     refreshSeconds,
     noindex: true,

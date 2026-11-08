@@ -10,6 +10,31 @@ const {
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_PATTERN = /^[0-9+()\-.\s]+$/;
 
+function parseCoordinates(latitudeInput, longitudeInput, errors) {
+  const latitudeText = String(latitudeInput || '').trim();
+  const longitudeText = String(longitudeInput || '').trim();
+
+  if (!latitudeText && !longitudeText) {
+    return { latitude: null, longitude: null };
+  }
+
+  if (!latitudeText || !longitudeText) {
+    errors.coordinates = 'Share your current location again so both coordinates are captured.';
+    return { latitude: null, longitude: null };
+  }
+
+  const latitude = Number(latitudeText);
+  const longitude = Number(longitudeText);
+
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
+    || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+    errors.coordinates = 'The shared location is invalid. Share your current location again.';
+    return { latitude: null, longitude: null };
+  }
+
+  return { latitude, longitude };
+}
+
 function validateReport(input = {}) {
   const values = {
     name: String(input.name || '').trim(),
@@ -17,6 +42,8 @@ function validateReport(input = {}) {
     email: String(input.email || '').trim(),
     barangay: String(input.barangay || '').trim(),
     location: String(input.location || '').trim(),
+    latitude: String(input.latitude || '').trim(),
+    longitude: String(input.longitude || '').trim(),
     category: String(input.category || '').trim(),
     urgency: String(input.urgency || 'medium').trim(),
     people_affected: String(input.people_affected || '').trim(),
@@ -59,6 +86,8 @@ function validateReport(input = {}) {
     errors.location = 'Purok, street, or landmark must be 200 characters or fewer.';
   }
 
+  const coordinates = parseCoordinates(values.latitude, values.longitude, errors);
+
   if (!CATEGORY_VALUES.includes(values.category)) {
     errors.category = 'Choose the type of emergency or need.';
   }
@@ -92,7 +121,12 @@ function validateReport(input = {}) {
     errors.message = 'Details must be 5,000 characters or fewer.';
   }
 
-  return { errors, values, isValid: Object.keys(errors).length === 0 };
+  return {
+    errors,
+    values,
+    coordinates,
+    isValid: Object.keys(errors).length === 0,
+  };
 }
 
 function validatePasswordChange(input = {}) {

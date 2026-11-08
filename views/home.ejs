@@ -296,6 +296,21 @@
             <% } %>
           </div>
 
+          <div class="field location-capture" data-location-capture>
+            <label for="locate-button">Exact location <span class="optional">(optional)</span></label>
+            <input type="hidden" name="latitude" value="<%= values.latitude %>" data-coordinate-latitude>
+            <input type="hidden" name="longitude" value="<%= values.longitude %>" data-coordinate-longitude>
+            <div class="location-capture-row">
+              <button class="btn btn-outline btn-sm" type="button" id="locate-button" data-locate>
+                Use my current location
+              </button>
+              <span class="muted small" data-locate-status>
+                <%= values.latitude && values.longitude ? 'Location captured for this request.' : 'Helps responders navigate to the exact spot.' %>
+              </span>
+            </div>
+            <% if (errors.coordinates) { %><p class="field-error"><%= errors.coordinates %></p><% } %>
+          </div>
+
           <div class="field">
             <label for="message">What happened? <span class="req">*</span></label>
             <textarea
@@ -407,7 +422,7 @@
         <h3>What happens next?</h3>
         <ol class="mini-steps">
           <li><span>1</span>Your report appears on the MDRRMO dispatch board as <strong>New</strong>.</li>
-          <li><span>2</span>The dispatcher assigns the nearest available unit.</li>
+          <li><span>2</span>The dispatcher assigns an available response unit.</li>
           <li><span>3</span>You can track the unit and response progress with your reference code.</li>
         </ol>
 

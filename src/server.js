@@ -8,7 +8,14 @@ const { db, adminSeeded, staffSeeded } = require('./db');
 const SQLiteStore = require('./store');
 const { csrfProtection } = require('./csrf');
 const { requireAdmin, requireStaff } = require('./middleware/auth');
-const { formatDate, truncate } = require('./util');
+const {
+  formatDate,
+  truncate,
+  hasCoordinates,
+  formatCoordinates,
+  mapUrl,
+  directionsUrl,
+} = require('./util');
 const {
   CATEGORIES,
   URGENCIES,
@@ -117,6 +124,10 @@ app.locals.dispatchStatusLabel = dispatchStatusLabel;
 app.locals.outcomeLabel = outcomeLabel;
 app.locals.formatDate = formatDate;
 app.locals.truncate = truncate;
+app.locals.hasCoordinates = hasCoordinates;
+app.locals.formatCoordinates = formatCoordinates;
+app.locals.mapUrl = mapUrl;
+app.locals.directionsUrl = directionsUrl;
 
 app.use('/', publicRoutes);
 app.use('/admin', authRoutes);

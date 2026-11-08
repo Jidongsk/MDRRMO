@@ -55,6 +55,18 @@
                 <dd><%= report.location %></dd>
               </div>
             <% } %>
+            <% if (hasCoordinates(report.latitude, report.longitude)) { %>
+              <div class="detail-location">
+                <dt>Map pin</dt>
+                <dd>
+                  <span class="mono small"><%= formatCoordinates(report.latitude, report.longitude) %></span>
+                  <span class="location-links">
+                    <a class="small" href="<%= mapUrl(report.latitude, report.longitude) %>" target="_blank" rel="noopener">View map</a>
+                    <a class="small" href="<%= directionsUrl(report.latitude, report.longitude) %>" target="_blank" rel="noopener">Directions</a>
+                  </span>
+                </dd>
+              </div>
+            <% } %>
             <div><dt>Contact number</dt><dd><a href="tel:<%= report.phone %>"><%= report.phone || 'Not provided' %></a></dd></div>
             <div><dt>People affected</dt><dd><%= report.people_affected ? report.people_affected : 'Not specified' %></dd></div>
             <div><dt>Type</dt><dd><%= categoryLabel(report.category) %></dd></div>
@@ -65,133 +77,147 @@
           <div class="panel-head panel-head-split">
             <div>
               <h2>Dispatch</h2>
-              <p>Assign an available unit and move the response through its lifecycle.</p>
+              <p>Assign one or more available units and move each response through its lifecycle.</p>
             </div>
-            <% if (activeDispatch) { %>
-              <span class="badge dispatch-<%= activeDispatch.status %>"><%= dispatchStatusLabel(activeDispatch.status) %></span>
+            <% if (activeDispatches.length > 0) { %>
+              <span class="tag"><%= activeDispatches.length %> active unit<%= activeDispatches.length === 1 ? '' : 's' %></span>
             <% } %>
           </div>
 
-          <% if (activeDispatch) { %>
-            <div class="dispatch-current">
-              <div class="dispatch-current-head">
-                <div>
-                  <span class="dispatch-label">Assigned unit</span>
-                  <strong class="dispatch-unit"><%= activeDispatch.unit_name %></strong>
-                  <span class="muted small"><%= unitKindLabel(activeDispatch.unit_kind) %><% if (activeDispatch.unit_contact) { %> · <%= activeDispatch.unit_contact %><% } %></span>
-                </div>
-                <span class="muted small">Dispatch #<%= activeDispatch.id %></span>
-              </div>
-
-              <dl class="meta-list meta-list-inline dispatch-meta">
-                <div><dt>Assigned</dt><dd><%= formatDate(activeDispatch.assigned_at) %></dd></div>
-                <div><dt>Dispatched by</dt><dd><%= activeDispatch.assigned_by_username || 'Staff' %></dd></div>
-                <div><dt>ETA</dt><dd><%= activeDispatch.eta_at ? formatDate(activeDispatch.eta_at) : 'Not set' %></dd></div>
-                <% if (activeDispatch.acknowledged_at) { %>
-                  <div><dt>Accepted</dt><dd><%= formatDate(activeDispatch.acknowledged_at) %> · <%= activeDispatch.acknowledged_by %></dd></div>
-                <% } %>
-                <% if (activeDispatch.en_route_at) { %><div><dt>En route</dt><dd><%= formatDate(activeDispatch.en_route_at) %></dd></div><% } %>
-                <% if (activeDispatch.arrived_at) { %><div><dt>On scene</dt><dd><%= formatDate(activeDispatch.arrived_at) %></dd></div><% } %>
-              </dl>
-
-              <% if (activeDispatch.notes) { %>
-                <p class="dispatch-notes"><strong>Dispatch note:</strong> <%= activeDispatch.notes %></p>
-              <% } %>
-
-              <% if (!activeDispatch.acknowledged_at) { %>
-                <div class="notice notice-info dispatch-ack-notice">
-                  <strong>Awaiting responder acceptance</strong>
-                  <p>Send the private responder link to the assigned unit so they can accept or decline.</p>
-                </div>
-              <% } %>
-
-              <% if (responderUrl) { %>
-                <div class="responder-link-box">
-                  <div>
-                    <span class="dispatch-label">Private responder link</span>
-                    <code class="responder-url"><%= responderUrl %></code>
+          <% if (activeDispatches.length > 0) { %>
+            <div class="dispatch-active-list">
+              <% activeDispatches.forEach(function (dispatch) { %>
+                <div class="dispatch-current">
+                  <div class="dispatch-current-head">
+                    <div>
+                      <span class="dispatch-label">Assigned unit</span>
+                      <strong class="dispatch-unit"><%= dispatch.unit_name %></strong>
+                      <span class="muted small"><%= unitKindLabel(dispatch.unit_kind) %><% if (dispatch.unit_contact) { %> · <%= dispatch.unit_contact %><% } %></span>
+                    </div>
+                    <div class="dispatch-head-status">
+                      <span class="badge dispatch-<%= dispatch.status %>"><%= dispatchStatusLabel(dispatch.status) %></span>
+                      <span class="muted small">Dispatch #<%= dispatch.id %></span>
+                    </div>
                   </div>
-                  <a class="btn btn-outline btn-sm" href="/respond/<%= activeDispatch.responder_token %>" target="_blank" rel="noopener">Open responder view</a>
-                </div>
-              <% } %>
 
-              <div class="dispatch-actions">
-                <% const primaryNext = nextDispatchStatuses.find(function (status) { return status !== 'cancelled'; }); %>
-                <% if (primaryNext) { %>
-                  <form method="post" action="<%= basePath %>/reports/<%= report.id %>/dispatch/<%= activeDispatch.id %>/status" class="inline-form">
-                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <input type="hidden" name="status" value="<%= primaryNext %>">
-                    <button class="btn btn-primary btn-sm" type="submit">Mark <%= dispatchStatusLabel(primaryNext) %></button>
-                  </form>
-                <% } %>
-                <form method="post" action="<%= basePath %>/reports/<%= report.id %>/dispatch/<%= activeDispatch.id %>/status" class="dispatch-cancel-form">
-                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                  <input type="hidden" name="status" value="cancelled">
-                  <input type="text" name="cancel_reason" maxlength="500" placeholder="Cancellation reason (optional)">
-                  <button class="btn btn-danger btn-sm" type="submit">Cancel dispatch</button>
-                </form>
+                  <dl class="meta-list meta-list-inline dispatch-meta">
+                    <div><dt>Assigned</dt><dd><%= formatDate(dispatch.assigned_at) %></dd></div>
+                    <div><dt>Dispatched by</dt><dd><%= dispatch.assigned_by_username || 'Staff' %></dd></div>
+                    <div><dt>ETA</dt><dd><%= dispatch.eta_at ? formatDate(dispatch.eta_at) : 'Not set' %></dd></div>
+                    <% if (dispatch.acknowledged_at) { %>
+                      <div><dt>Accepted</dt><dd><%= formatDate(dispatch.acknowledged_at) %> · <%= dispatch.acknowledged_by %></dd></div>
+                    <% } %>
+                    <% if (dispatch.en_route_at) { %><div><dt>En route</dt><dd><%= formatDate(dispatch.en_route_at) %></dd></div><% } %>
+                    <% if (dispatch.arrived_at) { %><div><dt>On scene</dt><dd><%= formatDate(dispatch.arrived_at) %></dd></div><% } %>
+                  </dl>
+
+                  <% if (dispatch.notes) { %>
+                    <p class="dispatch-notes"><strong>Dispatch note:</strong> <%= dispatch.notes %></p>
+                  <% } %>
+
+                  <% if (!dispatch.acknowledged_at) { %>
+                    <div class="notice notice-info dispatch-ack-notice">
+                      <strong>Awaiting responder acceptance</strong>
+                      <p>Send the private responder link to this unit so they can accept or decline.</p>
+                    </div>
+                  <% } %>
+
+                  <% if (dispatch.responderUrl) { %>
+                    <div class="responder-link-box">
+                      <div>
+                        <span class="dispatch-label">Private responder link</span>
+                        <code class="responder-url"><%= dispatch.responderUrl %></code>
+                      </div>
+                      <div class="responder-link-actions">
+                        <a class="btn btn-outline btn-sm" href="/respond/<%= dispatch.responder_token %>" target="_blank" rel="noopener">Open</a>
+                        <button class="btn btn-outline btn-sm" type="button" data-copy-text="<%= dispatch.responderUrl %>">Copy link</button>
+                        <a class="btn btn-outline btn-sm" href="<%= dispatch.smsUrl %>">SMS</a>
+                        <a class="btn btn-outline btn-sm" href="<%= dispatch.emailUrl %>">Email</a>
+                      </div>
+                    </div>
+                  <% } %>
+
+                  <div class="dispatch-actions">
+                    <% const primaryNext = dispatch.nextStatuses.find(function (status) { return status !== 'cancelled'; }); %>
+                    <% if (primaryNext) { %>
+                      <form method="post" action="<%= basePath %>/reports/<%= report.id %>/dispatch/<%= dispatch.id %>/status" class="inline-form">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <input type="hidden" name="status" value="<%= primaryNext %>">
+                        <button class="btn btn-primary btn-sm" type="submit">Mark <%= dispatchStatusLabel(primaryNext) %></button>
+                      </form>
+                    <% } %>
+                    <form method="post" action="<%= basePath %>/reports/<%= report.id %>/dispatch/<%= dispatch.id %>/status" class="dispatch-cancel-form">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <input type="hidden" name="status" value="cancelled">
+                      <input type="text" name="cancel_reason" maxlength="500" placeholder="Cancellation reason (optional)">
+                      <button class="btn btn-danger btn-sm" type="submit">Cancel dispatch</button>
+                    </form>
+                  </div>
+                </div>
+              <% }); %>
+            </div>
+          <% } else if (latestDispatch) { %>
+            <div class="dispatch-last">
+              <span class="dispatch-label">Last dispatch</span>
+              <div class="dispatch-last-row">
+                <span><strong><%= latestDispatch.unit_name %></strong> · <%= unitKindLabel(latestDispatch.unit_kind) %></span>
+                <span class="badge dispatch-<%= latestDispatch.status %>"><%= latestDispatch.declined_at ? 'Declined' : dispatchStatusLabel(latestDispatch.status) %></span>
               </div>
+              <span class="muted small">
+                Assigned <%= formatDate(latestDispatch.assigned_at) %>
+                <% if (latestDispatch.acknowledged_at) { %> · Accepted by <%= latestDispatch.acknowledged_by %><% } %>
+                <% if (latestDispatch.completed_at) { %> · Completed <%= formatDate(latestDispatch.completed_at) %><% } %>
+                <% if (latestDispatch.cancelled_at) { %> · <%= latestDispatch.declined_at ? 'Declined' : 'Cancelled' %> <%= formatDate(latestDispatch.cancelled_at) %><% } %>
+              </span>
+              <% if (latestDispatch.outcome) { %><p class="muted small">Outcome: <%= outcomeLabel(latestDispatch.outcome) %><% if (latestDispatch.outcome_notes) { %> — <%= latestDispatch.outcome_notes %><% } %></p><% } %>
+              <% if (latestDispatch.decline_reason) { %><p class="muted small">Decline reason: <%= latestDispatch.decline_reason %></p><% } %>
+              <% if (latestDispatch.cancel_reason) { %><p class="muted small">Cancel reason: <%= latestDispatch.cancel_reason %></p><% } %>
+            </div>
+          <% } %>
+
+          <% if (availableUnits.length === 0) { %>
+            <div class="notice notice-info dispatch-empty-notice">
+              <strong>No available units</strong>
+              <p>Add a unit or set an existing unit to Available before dispatching.</p>
+              <% if (!staffView) { %>
+                <a class="btn btn-outline btn-sm" href="/admin/units">Manage units</a>
+              <% } %>
             </div>
           <% } else { %>
-            <% if (latestDispatch) { %>
-              <div class="dispatch-last">
-                <span class="dispatch-label">Last dispatch</span>
-                <div class="dispatch-last-row">
-                  <span><strong><%= latestDispatch.unit_name %></strong> · <%= unitKindLabel(latestDispatch.unit_kind) %></span>
-                  <span class="badge dispatch-<%= latestDispatch.status %>"><%= latestDispatch.declined_at ? 'Declined' : dispatchStatusLabel(latestDispatch.status) %></span>
-                </div>
-                <span class="muted small">
-                  Assigned <%= formatDate(latestDispatch.assigned_at) %>
-                  <% if (latestDispatch.acknowledged_at) { %> · Accepted by <%= latestDispatch.acknowledged_by %><% } %>
-                  <% if (latestDispatch.completed_at) { %> · Completed <%= formatDate(latestDispatch.completed_at) %><% } %>
-                  <% if (latestDispatch.cancelled_at) { %> · <%= latestDispatch.declined_at ? 'Declined' : 'Cancelled' %> <%= formatDate(latestDispatch.cancelled_at) %><% } %>
-                </span>
-                <% if (latestDispatch.outcome) { %><p class="muted small">Outcome: <%= outcomeLabel(latestDispatch.outcome) %><% if (latestDispatch.outcome_notes) { %> — <%= latestDispatch.outcome_notes %><% } %></p><% } %>
-                <% if (latestDispatch.decline_reason) { %><p class="muted small">Decline reason: <%= latestDispatch.decline_reason %></p><% } %>
-                <% if (latestDispatch.cancel_reason) { %><p class="muted small">Cancel reason: <%= latestDispatch.cancel_reason %></p><% } %>
-              </div>
-            <% } %>
+            <form method="post" action="<%= basePath %>/reports/<%= report.id %>/dispatch" class="dispatch-form">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 
-            <% if (availableUnits.length === 0) { %>
-              <div class="notice notice-info dispatch-empty-notice">
-                <strong>No available units</strong>
-                <p>Add a unit or set an existing unit to Available before dispatching.</p>
-                <% if (!staffView) { %>
-                  <a class="btn btn-outline btn-sm" href="/admin/units">Manage units</a>
-                <% } %>
-              </div>
-            <% } else { %>
-              <form method="post" action="<%= basePath %>/reports/<%= report.id %>/dispatch" class="dispatch-form">
-                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <% if (activeDispatches.length > 0) { %>
+                <h3 class="dispatch-form-title">Send another unit</h3>
+              <% } %>
 
-                <div class="form-row">
-                  <div class="field">
-                    <label for="unit_id">Response unit</label>
-                    <select id="unit_id" name="unit_id" required>
-                      <option value="" disabled selected>Choose an available unit</option>
-                      <% availableUnits.forEach(function (unit) { %>
-                        <option value="<%= unit.id %>"><%= unit.name %> — <%= unitKindLabel(unit.kind) %><% if (unit.contact) { %> (<%= unit.contact %>)<% } %></option>
-                      <% }); %>
-                    </select>
-                  </div>
-
-                  <div class="field">
-                    <label for="eta_minutes">ETA in minutes</label>
-                    <input type="number" id="eta_minutes" name="eta_minutes" min="1" max="1440" step="1" inputmode="numeric" required placeholder="e.g. 20">
-                  </div>
+              <div class="form-row">
+                <div class="field">
+                  <label for="unit_id">Response unit</label>
+                  <select id="unit_id" name="unit_id" required>
+                    <option value="" disabled selected>Choose an available unit</option>
+                    <% availableUnits.forEach(function (unit) { %>
+                      <option value="<%= unit.id %>"><%= unit.name %> — <%= unitKindLabel(unit.kind) %><% if (unit.contact) { %> (<%= unit.contact %>)<% } %></option>
+                    <% }); %>
+                  </select>
                 </div>
 
                 <div class="field">
-                  <label for="dispatch_notes">Dispatch note <span class="optional">(optional)</span></label>
-                  <textarea id="dispatch_notes" name="notes" rows="2" maxlength="500"
-                    placeholder="Access notes or instructions for the responding unit."></textarea>
+                  <label for="eta_minutes">ETA in minutes</label>
+                  <input type="number" id="eta_minutes" name="eta_minutes" min="1" max="1440" step="1" inputmode="numeric" required placeholder="e.g. 20">
                 </div>
+              </div>
 
-                <div class="form-actions">
-                  <button class="btn btn-primary" type="submit">Dispatch unit</button>
-                </div>
-              </form>
-            <% } %>
+              <div class="field">
+                <label for="dispatch_notes">Dispatch note <span class="optional">(optional)</span></label>
+                <textarea id="dispatch_notes" name="notes" rows="2" maxlength="500"
+                  placeholder="Access notes or instructions for the responding unit."></textarea>
+              </div>
+
+              <div class="form-actions">
+                <button class="btn btn-primary" type="submit"><%= activeDispatches.length > 0 ? 'Dispatch additional unit' : 'Dispatch unit' %></button>
+              </div>
+            </form>
           <% } %>
         </div>
 

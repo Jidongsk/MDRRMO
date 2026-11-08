@@ -49,9 +49,15 @@ function buildBoard(db, query = {}, basePath = '/admin') {
     params.push(urgency);
   }
   if (dispatchFilter === 'unassigned') {
-    clauses.push("d.id IS NULL AND r.status NOT IN ('resolved', 'closed')");
+    clauses.push(`r.status NOT IN ('resolved', 'closed') AND NOT EXISTS (
+      SELECT 1 FROM dispatches active
+      WHERE active.report_id = r.id AND active.status IN (${ACTIVE_DISPATCH_SQL})
+    )`);
   } else if (dispatchFilter === 'active') {
-    clauses.push('d.id IS NOT NULL');
+    clauses.push(`EXISTS (
+      SELECT 1 FROM dispatches active
+      WHERE active.report_id = r.id AND active.status IN (${ACTIVE_DISPATCH_SQL})
+    )`);
   } else if (dispatchFilter === 'reassign') {
     clauses.push(`
       d.id IS NULL AND r.status NOT IN ('resolved', 'closed')
@@ -75,12 +81,7 @@ function buildBoard(db, query = {}, basePath = '/admin') {
   }
 
   const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
-  const fromSql = `
-    FROM reports r
-    LEFT JOIN dispatches d
-      ON d.report_id = r.id AND d.status IN (${ACTIVE_DISPATCH_SQL})
-    LEFT JOIN response_units u ON u.id = d.unit_id
-  `;
+  const fromSql = 'FROM reports r';
   const { count: total } = db.prepare(`SELECT COUNT(*) AS count ${fromSql} ${where}`).get(...params);
   const totalPages = Math.max(1, Math.ceil(total / PER_PAGE));
   const page = Math.min(Math.max(Number.parseInt(query.page, 10) || 1, 1), totalPages);
@@ -88,9 +89,26 @@ function buildBoard(db, query = {}, basePath = '/admin') {
 
   const reports = db.prepare(`
     SELECT r.id, r.reference, r.name, r.phone, r.email, r.barangay, r.location,
+           r.latitude, r.longitude,
            r.category, r.urgency, r.people_affected, r.subject, r.status,
            r.created_at, r.updated_at,
-           d.id AS dispatch_id, d.status AS dispatch_status, u.name AS unit_name,
+           (
+             SELECT d.status FROM dispatches d
+             WHERE d.report_id = r.id AND d.status IN (${ACTIVE_DISPATCH_SQL})
+             ORDER BY d.id DESC
+             LIMIT 1
+           ) AS dispatch_status,
+           (
+             SELECT u.name FROM dispatches d
+             JOIN response_units u ON u.id = d.unit_id
+             WHERE d.report_id = r.id AND d.status IN (${ACTIVE_DISPATCH_SQL})
+             ORDER BY d.id DESC
+             LIMIT 1
+           ) AS unit_name,
+           (
+             SELECT COUNT(*) FROM dispatches d
+             WHERE d.report_id = r.id AND d.status IN (${ACTIVE_DISPATCH_SQL})
+           ) AS active_dispatch_count,
            (
              SELECT declined_at FROM dispatches latest
              WHERE latest.report_id = r.id

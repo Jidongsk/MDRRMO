@@ -3414,3 +3414,102 @@ textarea:focus {
     padding: 16px 16px 0;
   }
 }
+
+/* Dispatch map, multi-unit, and responder handoff */
+.location-capture-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.location-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-left: 8px;
+  white-space: nowrap;
+}
+
+.location-links a {
+  font-weight: 600;
+}
+
+.dispatch-active-list {
+  display: grid;
+  gap: 12px;
+}
+
+.dispatch-active-list .dispatch-current {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+}
+
+.dispatch-head-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.dispatch-form-title {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+
+.responder-link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.track-dispatches {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.track-dispatches .dispatch-summary {
+  margin-top: 0;
+}
+
+@media (max-width: 640px) {
+  .dispatch-head-status {
+    align-items: flex-start;
+  }
+
+  .responder-link-actions {
+    justify-content: flex-start;
+  }
+
+  .location-links {
+    margin-left: 0;
+  }
+}
+
+.live-board-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.live-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--success, #15803d);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--success, #15803d) 18%, transparent);
+}

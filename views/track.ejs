@@ -41,6 +41,7 @@
             <div class="meta-row">
               <span class="tag"><%= categoryLabel(report.category) %></span>
               <% if (report.barangay || report.location) { %><span class="tag"><%= report.barangay || report.location %></span><% } %>
+              <% if (hasCoordinates(report.latitude, report.longitude)) { %><a class="tag" href="<%= mapUrl(report.latitude, report.longitude) %>" target="_blank" rel="noopener">View map pin</a><% } %>
               <span class="badge urgency-<%= report.urgency %>"><%= urgencyLabel(report.urgency) %> urgency</span>
               <span class="muted small">Sent <%= formatDate(report.created_at) %></span>
             </div>
@@ -57,43 +58,47 @@
           </div>
         <% } %>
 
-        <% if (dispatch) { %>
-          <div class="dispatch-summary">
-            <div class="dispatch-summary-head">
-              <div>
-                <span class="dispatch-label">Response unit</span>
-                <strong class="dispatch-unit"><%= dispatch.unit_name %></strong>
-                <span class="muted small"><%= unitKindLabel(dispatch.unit_kind) %></span>
+        <% if (dispatches.length > 0) { %>
+          <div class="track-dispatches">
+            <% dispatches.forEach(function (dispatch) { %>
+              <div class="dispatch-summary">
+                <div class="dispatch-summary-head">
+                  <div>
+                    <span class="dispatch-label">Response unit</span>
+                    <strong class="dispatch-unit"><%= dispatch.unit_name %></strong>
+                    <span class="muted small"><%= unitKindLabel(dispatch.unit_kind) %></span>
+                  </div>
+                  <span class="badge dispatch-<%= dispatch.status %>"><%= dispatch.declined_at ? 'Declined' : dispatchStatusLabel(dispatch.status) %></span>
+                </div>
+                <dl class="meta-list meta-list-inline dispatch-meta">
+                  <div><dt>Assigned</dt><dd><%= formatDate(dispatch.assigned_at) %></dd></div>
+                  <% if (dispatch.acknowledged_at) { %>
+                    <div><dt>Accepted</dt><dd><%= formatDate(dispatch.acknowledged_at) %></dd></div>
+                  <% } %>
+                  <% if (dispatch.status === 'assigned' || dispatch.status === 'en_route') { %>
+                    <div><dt>Estimated arrival</dt><dd><%= formatDate(dispatch.eta_at) %></dd></div>
+                  <% } %>
+                  <% if (dispatch.en_route_at) { %>
+                    <div><dt>En route</dt><dd><%= formatDate(dispatch.en_route_at) %></dd></div>
+                  <% } %>
+                  <% if (dispatch.arrived_at) { %>
+                    <div><dt>On scene</dt><dd><%= formatDate(dispatch.arrived_at) %></dd></div>
+                  <% } %>
+                  <% if (dispatch.completed_at) { %>
+                    <div><dt>Completed</dt><dd><%= formatDate(dispatch.completed_at) %></dd></div>
+                  <% } %>
+                  <% if (dispatch.cancelled_at) { %>
+                    <div><dt>Cancelled</dt><dd><%= formatDate(dispatch.cancelled_at) %></dd></div>
+                  <% } %>
+                  <% if (dispatch.outcome) { %>
+                    <div><dt>Outcome</dt><dd><%= outcomeLabel(dispatch.outcome) %></dd></div>
+                  <% } %>
+                </dl>
+                <% if (dispatch.declined_at) { %>
+                  <p class="muted small">This unit declined the dispatch. MDRRMO is assigning another response.</p>
+                <% } %>
               </div>
-              <span class="badge dispatch-<%= dispatch.status %>"><%= dispatch.declined_at ? 'Declined' : dispatchStatusLabel(dispatch.status) %></span>
-            </div>
-            <dl class="meta-list meta-list-inline dispatch-meta">
-              <div><dt>Assigned</dt><dd><%= formatDate(dispatch.assigned_at) %></dd></div>
-              <% if (dispatch.acknowledged_at) { %>
-                <div><dt>Accepted</dt><dd><%= formatDate(dispatch.acknowledged_at) %></dd></div>
-              <% } %>
-              <% if (dispatch.status === 'assigned' || dispatch.status === 'en_route') { %>
-                <div><dt>Estimated arrival</dt><dd><%= formatDate(dispatch.eta_at) %></dd></div>
-              <% } %>
-              <% if (dispatch.en_route_at) { %>
-                <div><dt>En route</dt><dd><%= formatDate(dispatch.en_route_at) %></dd></div>
-              <% } %>
-              <% if (dispatch.arrived_at) { %>
-                <div><dt>On scene</dt><dd><%= formatDate(dispatch.arrived_at) %></dd></div>
-              <% } %>
-              <% if (dispatch.completed_at) { %>
-                <div><dt>Completed</dt><dd><%= formatDate(dispatch.completed_at) %></dd></div>
-              <% } %>
-              <% if (dispatch.cancelled_at) { %>
-                <div><dt>Cancelled</dt><dd><%= formatDate(dispatch.cancelled_at) %></dd></div>
-              <% } %>
-              <% if (dispatch.outcome) { %>
-                <div><dt>Outcome</dt><dd><%= outcomeLabel(dispatch.outcome) %></dd></div>
-              <% } %>
-            </dl>
-            <% if (dispatch.declined_at) { %>
-              <p class="muted small">The assigned unit declined this dispatch. MDRRMO is assigning another response.</p>
-            <% } %>
+            <% }); %>
           </div>
         <% } %>
 
