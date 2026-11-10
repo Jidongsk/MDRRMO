@@ -5,10 +5,12 @@ const {
   UNIT_KIND_VALUES,
   UNIT_STATUS_VALUES,
   DISPATCH_OUTCOME_VALUES,
+  ACCOUNT_ROLE_VALUES,
 } = require('./constants');
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_PATTERN = /^[0-9+()\-.\s]+$/;
+const USERNAME_PATTERN = /^[A-Za-z0-9._-]{3,40}$/;
 
 function parseCoordinates(latitudeInput, longitudeInput, errors) {
   const latitudeText = String(latitudeInput || '').trim();
@@ -270,6 +272,44 @@ function validateResponderOutcome(input = {}) {
   return { errors, outcome, notes, isValid: Object.keys(errors).length === 0 };
 }
 
+function validateNewUser(input = {}) {
+  const values = {
+    username: String(input.username || '').trim(),
+    password: String(input.password || ''),
+    role: String(input.role || '').trim(),
+  };
+  const errors = {};
+
+  if (!USERNAME_PATTERN.test(values.username)) {
+    errors.username = 'Use 3-40 letters, numbers, dots, underscores, or hyphens.';
+  }
+
+  if (values.password.length < 10) {
+    errors.password = 'Password must be at least 10 characters.';
+  } else if (values.password.length > 200) {
+    errors.password = 'Password must be 200 characters or fewer.';
+  }
+
+  if (!ACCOUNT_ROLE_VALUES.includes(values.role)) {
+    errors.role = 'Choose a valid account role.';
+  }
+
+  return { errors, values, isValid: Object.keys(errors).length === 0 };
+}
+
+function validateAccountPassword(input = {}) {
+  const password = String(input.password || '');
+  const errors = {};
+
+  if (password.length < 10) {
+    errors.password = 'Password must be at least 10 characters.';
+  } else if (password.length > 200) {
+    errors.password = 'Password must be 200 characters or fewer.';
+  }
+
+  return { errors, password, isValid: Object.keys(errors).length === 0 };
+}
+
 module.exports = {
   validateReport,
   validatePasswordChange,
@@ -278,4 +318,6 @@ module.exports = {
   validateResponderAccept,
   validateResponderDecline,
   validateResponderOutcome,
+  validateNewUser,
+  validateAccountPassword,
 };

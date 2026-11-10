@@ -104,6 +104,11 @@ const DISPATCH_OUTCOMES = [
 
 const ACTIVE_DISPATCH_VALUES = ['assigned', 'en_route', 'on_scene'];
 
+const ACCOUNT_ROLES = [
+  { value: 'staff', label: 'Staff — dispatch board' },
+  { value: 'department_head', label: 'Department head — read-only analytics' },
+];
+
 const BARANGAY_VALUES = BARANGAYS.slice();
 const CATEGORY_VALUES = CATEGORIES.map((category) => category.value);
 const URGENCY_VALUES = URGENCIES.map((urgency) => urgency.value);
@@ -112,6 +117,7 @@ const UNIT_KIND_VALUES = UNIT_KINDS.map((unit) => unit.value);
 const UNIT_STATUS_VALUES = UNIT_STATUSES.map((status) => status.value);
 const DISPATCH_STATUS_VALUES = DISPATCH_STATUSES.map((status) => status.value);
 const DISPATCH_OUTCOME_VALUES = DISPATCH_OUTCOMES.map((outcome) => outcome.value);
+const ACCOUNT_ROLE_VALUES = ACCOUNT_ROLES.map((role) => role.value);
 
 const URGENCY_RANK = {
   critical: 0,
@@ -155,6 +161,11 @@ function outcomeLabel(value) {
   return match ? match.label : value;
 }
 
+function accountRoleLabel(value) {
+  const match = ACCOUNT_ROLES.find((role) => role.value === value);
+  return match ? match.label : value;
+}
+
 module.exports = {
   BARANGAYS,
   BARANGAY_VALUES,
@@ -167,6 +178,7 @@ module.exports = {
   DISPATCH_TRANSITIONS,
   DISPATCH_OUTCOMES,
   ACTIVE_DISPATCH_VALUES,
+  ACCOUNT_ROLES,
   CATEGORY_VALUES,
   URGENCY_VALUES,
   STATUS_VALUES,
@@ -174,6 +186,7 @@ module.exports = {
   UNIT_STATUS_VALUES,
   DISPATCH_STATUS_VALUES,
   DISPATCH_OUTCOME_VALUES,
+  ACCOUNT_ROLE_VALUES,
   URGENCY_RANK,
   categoryLabel,
   urgencyLabel,
@@ -182,4 +195,5 @@ module.exports = {
   unitStatusLabel,
   dispatchStatusLabel,
   outcomeLabel,
+  accountRoleLabel,
 };

@@ -19,7 +19,7 @@ db.exec(`
     username TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'admin'
-      CHECK (role IN ('admin', 'staff')),
+      CHECK (role IN ('admin', 'staff', 'department_head')),
     last_login_at TEXT,
     created_at TEXT NOT NULL
   );
@@ -195,6 +195,50 @@ function migrateAdmins() {
 
 migrateAdmins();
 
+// Older databases restrict admins.role to admin/staff. Rebuild the table so
+// department-head accounts can be stored without losing existing accounts.
+function migrateAdminRoles() {
+  const table = db.prepare(
+    "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'admins'"
+  ).get();
+
+  if (!table || !table.sql.includes('CHECK') || table.sql.includes("'department_head'")) {
+    return;
+  }
+
+  db.exec('DROP TABLE IF EXISTS admins_new;');
+  db.exec('PRAGMA foreign_keys = OFF;');
+  db.exec('BEGIN');
+  try {
+    db.exec(`
+      CREATE TABLE admins_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT NOT NULL UNIQUE,
+        password_hash TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'admin'
+          CHECK (role IN ('admin', 'staff', 'department_head')),
+        last_login_at TEXT,
+        created_at TEXT NOT NULL
+      );
+    `);
+    db.exec(`
+      INSERT INTO admins_new (id, username, password_hash, role, last_login_at, created_at)
+      SELECT id, username, password_hash, role, last_login_at, created_at
+      FROM admins;
+    `);
+    db.exec('DROP TABLE admins;');
+    db.exec('ALTER TABLE admins_new RENAME TO admins;');
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  } finally {
+    db.exec('PRAGMA foreign_keys = ON;');
+  }
+}
+
+migrateAdminRoles();
+
 function seedAdmin() {
   const { count } = db.prepare('SELECT COUNT(*) AS count FROM admins').get();
   if (count > 0) return false;
@@ -208,7 +252,7 @@ function seedAdmin() {
 }
 
 function seedStaff() {
-  const existing = db.prepare('SELECT id FROM admins WHERE username = ?').get(config.staffUsername);
+  const existing = db.prepare('SELECT id FROM admins WHERE username = ? COLLATE NOCASE').get(config.staffUsername);
   if (existing) return false;
 
   const hash = bcrypt.hashSync(config.staffPassword, 12);
@@ -219,7 +263,22 @@ function seedStaff() {
   return true;
 }
 
+function seedDepartmentHead() {
+  const existing = db.prepare(
+    'SELECT id FROM admins WHERE username = ? COLLATE NOCASE'
+  ).get(config.departmentHeadUsername);
+  if (existing) return false;
+
+  const hash = bcrypt.hashSync(config.departmentHeadPassword, 12);
+  db.prepare(
+    'INSERT INTO admins (username, password_hash, role, created_at) VALUES (?, ?, ?, ?)'
+  ).run(config.departmentHeadUsername, hash, 'department_head', new Date().toISOString());
+
+  return true;
+}
+
 const adminSeeded = seedAdmin();
 const staffSeeded = seedStaff();
+const departmentHeadSeeded = seedDepartmentHead();
 
-module.exports = { db, adminSeeded, staffSeeded };
+module.exports = { db, adminSeeded, staffSeeded, departmentHeadSeeded };

@@ -5,6 +5,8 @@ const { removeUpload } = require('../uploads');
 const {
   validatePasswordChange,
   validateUnit,
+  validateNewUser,
+  validateAccountPassword,
 } = require('../validation');
 const {
   BARANGAYS,
@@ -19,6 +21,7 @@ const {
   UNIT_STATUSES,
   UNIT_STATUS_VALUES,
   ACTIVE_DISPATCH_VALUES,
+  ACCOUNT_ROLES,
   categoryLabel,
   urgencyLabel,
   statusLabel,
@@ -26,6 +29,7 @@ const {
   unitStatusLabel,
   dispatchStatusLabel,
 } = require('../constants');
+const { buildAnalytics, buildDispatchMetrics } = require('../analytics');
 const {
   activeDispatchFor,
   listActiveDispatches,
@@ -71,12 +75,25 @@ function renderUnits(req, res, { status = 200, values = {}, errors = {} } = {}) 
   });
 }
 
-function flash(req, type, message) {
-  req.session.flash = { type, message };
+function renderUsers(req, res, { status = 200, values = {}, errors = {} } = {}) {
+  const users = db.prepare(`
+    SELECT id, username, role, last_login_at, created_at
+    FROM admins
+    WHERE role IN ('staff', 'department_head')
+    ORDER BY CASE role WHEN 'staff' THEN 0 ELSE 1 END, username COLLATE NOCASE
+  `).all();
+
+  return res.status(status).render('admin/users', {
+    title: 'User accounts',
+    users,
+    roles: ACCOUNT_ROLES,
+    values,
+    errors,
+  });
 }
 
-function chartCeiling(value) {
-  return Math.max(4, Math.ceil(value / 4) * 4);
+function flash(req, type, message) {
+  req.session.flash = { type, message };
 }
 
 router.get('/', (req, res) => {
@@ -256,77 +273,8 @@ router.get('/', (req, res) => {
     .filter((kind) => kind.total > 0);
 
   const activeDispatches = listActiveDispatches(db);
-  const dispatchMetrics = db.prepare(`
-    SELECT
-      COUNT(*) AS completed,
-      AVG((julianday(d.assigned_at) - julianday(r.created_at)) * 1440) AS avg_assignment_minutes,
-      AVG(
-        CASE WHEN d.arrived_at IS NOT NULL
-          THEN (julianday(d.arrived_at) - julianday(d.assigned_at)) * 1440
-        END
-      ) AS avg_arrival_minutes,
-      AVG(
-        CASE WHEN d.completed_at IS NOT NULL
-          THEN (julianday(d.completed_at) - julianday(d.assigned_at)) * 1440
-        END
-      ) AS avg_completion_minutes
-    FROM dispatches d
-    JOIN reports r ON r.id = d.report_id
-    WHERE d.status = 'completed'
-  `).get();
-
-  const today = new Date();
-  today.setUTCHours(0, 0, 0, 0);
-  const dayCounts = new Map(
-    db.prepare(`
-      SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS count
-      FROM reports
-      WHERE created_at >= ?
-      GROUP BY day
-    `).all(new Date(today.getTime() - 13 * 86400000).toISOString())
-      .map((row) => [row.day, row.count])
-  );
-
-  const days = [];
-  for (let offset = 13; offset >= 0; offset -= 1) {
-    const date = new Date(today.getTime() - offset * 86400000);
-    const key = date.toISOString().slice(0, 10);
-    days.push({
-      key,
-      label: date.toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        timeZone: 'UTC',
-      }),
-      count: dayCounts.get(key) || 0,
-    });
-  }
-
-  const trendTotal = days.reduce((sum, day) => sum + day.count, 0);
-  const trendMax = chartCeiling(Math.max(...days.map((day) => day.count), 1));
-
-  const categoryCounts = new Map(
-    db.prepare('SELECT category, COUNT(*) AS count FROM reports GROUP BY category')
-      .all()
-      .map((row) => [row.category, row.count])
-  );
-  const categoriesChart = CATEGORIES
-    .map((category) => ({
-      value: category.value,
-      label: category.label,
-      count: categoryCounts.get(category.value) || 0,
-    }))
-    .filter((category) => category.count > 0)
-    .sort((a, b) => b.count - a.count);
-  const categoryMax = Math.max(...categoriesChart.map((category) => category.count), 1);
-
-  const statusChart = STATUSES
-    .map((status) => ({
-      value: status.value,
-      label: status.label,
-      count: stats[status.value] || 0,
-    }))
-    .filter((status) => status.count > 0);
+  const dispatchMetrics = buildDispatchMetrics(db);
+  const analytics = buildAnalytics(db);
 
   const pageUrl = (targetPage) => {
     const query = new URLSearchParams();
@@ -347,15 +295,7 @@ router.get('/', (req, res) => {
     liveRefreshSeconds: 15,
     reports,
     stats,
-    analytics: {
-      days,
-      trendTotal,
-      trendMax,
-      categories: categoriesChart,
-      categoryMax,
-      statuses: statusChart,
-      total: stats.total,
-    },
+    analytics,
     filters: { status, category, urgency, barangay, dispatch: dispatchFilter, q },
     categories: CATEGORIES,
     urgencies: URGENCIES,
@@ -566,6 +506,67 @@ router.post('/units/:id/status', (req, res, next) => {
 
   flash(req, 'success', `${unit.name} is now ${unitStatusLabel(status).toLowerCase()}.`);
   return res.redirect('/admin/units');
+});
+
+router.get('/users', (req, res) => {
+  return renderUsers(req, res);
+});
+
+router.post('/users', (req, res) => {
+  const { errors, values, isValid } = validateNewUser(req.body);
+
+  if (isValid && db.prepare('SELECT id FROM admins WHERE username = ? COLLATE NOCASE').get(values.username)) {
+    errors.username = 'That username is already in use.';
+  }
+
+  if (Object.keys(errors).length > 0) {
+    return renderUsers(req, res, { status: 422, values, errors });
+  }
+
+  const hash = bcrypt.hashSync(values.password, 12);
+  db.prepare(`
+    INSERT INTO admins (username, password_hash, role, created_at)
+    VALUES (?, ?, ?, ?)
+  `).run(values.username, hash, values.role, new Date().toISOString());
+
+  flash(req, 'success', `Account "${values.username}" created.`);
+  return res.redirect('/admin/users');
+});
+
+router.post('/users/:id/password', (req, res, next) => {
+  const id = parseId(req.params.id);
+  if (!id) return next();
+
+  const user = db.prepare(
+    "SELECT id, username FROM admins WHERE id = ? AND role IN ('staff', 'department_head')"
+  ).get(id);
+  if (!user) return next();
+
+  const { errors, password, isValid } = validateAccountPassword(req.body);
+  if (!isValid) {
+    flash(req, 'error', errors.password);
+    return res.redirect('/admin/users');
+  }
+
+  db.prepare('UPDATE admins SET password_hash = ? WHERE id = ?')
+    .run(bcrypt.hashSync(password, 12), id);
+
+  flash(req, 'success', `Password reset for ${user.username}.`);
+  return res.redirect('/admin/users');
+});
+
+router.post('/users/:id/delete', (req, res, next) => {
+  const id = parseId(req.params.id);
+  if (!id) return next();
+
+  const user = db.prepare(
+    "SELECT id, username FROM admins WHERE id = ? AND role IN ('staff', 'department_head')"
+  ).get(id);
+  if (!user) return next();
+
+  db.prepare('DELETE FROM admins WHERE id = ?').run(id);
+  flash(req, 'success', `Account "${user.username}" removed.`);
+  return res.redirect('/admin/users');
 });
 
 router.get('/settings', (req, res, next) => {

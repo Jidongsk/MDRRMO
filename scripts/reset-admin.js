@@ -6,6 +6,11 @@ const { db } = require('../src/db');
 const accounts = [
   { username: config.adminUsername, password: config.adminPassword, role: 'admin' },
   { username: config.staffUsername, password: config.staffPassword, role: 'staff' },
+  {
+    username: config.departmentHeadUsername,
+    password: config.departmentHeadPassword,
+    role: 'department_head',
+  },
 ];
 
 for (const account of accounts) {
@@ -29,5 +34,7 @@ console.log(`Admin username: ${config.adminUsername}`);
 console.log(`Admin password: ${config.adminPassword}`);
 console.log(`Staff username: ${config.staffUsername}`);
 console.log(`Staff password: ${config.staffPassword}`);
+console.log(`Department head username: ${config.departmentHeadUsername}`);
+console.log(`Department head password: ${config.departmentHeadPassword}`);
 console.log(`Database: ${path.relative(config.root, config.databasePath)}`);
 db.close();

@@ -1,3 +1,12 @@
+  <%
+  const footerOps = Boolean(adminUser && (
+    path.startsWith('/admin') || path.startsWith('/staff') || path.startsWith('/department')
+  ));
+  %>
+  <% if (footerOps) { %>
+        </div>
+      </div>
+  <% } %>
   </main>
 
   <footer class="site-footer">

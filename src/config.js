@@ -17,6 +17,8 @@ const config = {
   adminPassword: process.env.ADMIN_PASSWORD || 'ChangeMe123!',
   staffUsername: process.env.STAFF_USERNAME || 'staff',
   staffPassword: process.env.STAFF_PASSWORD || 'ChangeMeStaff123!',
+  departmentHeadUsername: process.env.DEPARTMENT_HEAD_USERNAME || 'head',
+  departmentHeadPassword: process.env.DEPARTMENT_HEAD_PASSWORD || 'ChangeMeHead123!',
   databasePath: path.resolve(root, process.env.DATABASE_PATH || 'data/reports.db'),
 };
 

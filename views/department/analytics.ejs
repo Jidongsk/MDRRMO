@@ -1,0 +1,65 @@
+<%- include('../partials/header') %>
+
+<section class="section admin-section">
+  <div class="container">
+    <div class="page-head">
+      <div>
+        <span class="eyebrow">Department oversight</span>
+        <h1>Request analytics</h1>
+        <p>Read-only trends and response performance across MDRRMO assistance requests.</p>
+      </div>
+    </div>
+
+    <div class="stat-grid" id="overview">
+      <div class="stat-card">
+        <span class="stat-label">Total requests</span>
+        <span class="stat-value"><%= summary.total %></span>
+      </div>
+      <div class="stat-card stat-new">
+        <span class="stat-label">New</span>
+        <span class="stat-value"><%= summary.new %></span>
+      </div>
+      <div class="stat-card stat-progress">
+        <span class="stat-label">Responding</span>
+        <span class="stat-value"><%= summary.in_progress %></span>
+      </div>
+      <div class="stat-card stat-resolved">
+        <span class="stat-label">Resolved</span>
+        <span class="stat-value"><%= summary.resolved %></span>
+      </div>
+      <div class="stat-card stat-dispatch">
+        <span class="stat-label">Completed dispatches</span>
+        <span class="stat-value"><%= summary.completed %></span>
+      </div>
+    </div>
+
+    <%- include('../partials/analytics-charts') %>
+
+    <div class="panel" id="response-performance">
+      <div class="panel-head">
+        <h2>Response performance</h2>
+        <p>How quickly response units are assigned, arrive, and complete dispatches.</p>
+      </div>
+      <div class="dispatch-metrics">
+        <div>
+          <span>Completed dispatches</span>
+          <strong><%= dispatchMetrics.completed %></strong>
+        </div>
+        <div>
+          <span>Avg. time to assign</span>
+          <strong><%= dispatchMetrics.avg_assignment_minutes == null ? '—' : Math.round(dispatchMetrics.avg_assignment_minutes) + ' min' %></strong>
+        </div>
+        <div>
+          <span>Avg. time to arrive</span>
+          <strong><%= dispatchMetrics.avg_arrival_minutes == null ? '—' : Math.round(dispatchMetrics.avg_arrival_minutes) + ' min' %></strong>
+        </div>
+        <div>
+          <span>Avg. response duration</span>
+          <strong><%= dispatchMetrics.avg_completion_minutes == null ? '—' : Math.round(dispatchMetrics.avg_completion_minutes) + ' min' %></strong>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<%- include('../partials/footer') %>

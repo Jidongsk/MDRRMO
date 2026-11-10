@@ -1,0 +1,145 @@
+<%
+const opsIsStaff = Boolean(adminUser && adminUser.role === 'staff');
+const opsIsDepartmentHead = Boolean(adminUser && adminUser.role === 'department_head');
+const opsBoardPath = opsIsStaff ? '/staff' : opsIsDepartmentHead ? '/department' : '/admin';
+const opsReportMatch = path.match(/^\/(?:admin|staff)\/reports\/\d+/);
+const opsPage = path === '/admin' || path === '/staff'
+  ? 'board'
+  : opsReportMatch
+    ? 'report'
+    : path === '/admin/units'
+      ? 'units'
+      : path === '/admin/users'
+        ? 'users'
+        : path === '/admin/settings'
+          ? 'settings'
+          : path === '/department'
+            ? 'department'
+            : 'other';
+const opsHasPhoto = typeof report !== 'undefined' && report && report.photo_path;
+const opsStaffView = typeof staffView !== 'undefined' && Boolean(staffView);
+const opsUrgent = typeof stats !== 'undefined' && stats && stats.urgent > 0;
+%>
+<aside class="ops-sidebar" aria-label="Operations navigation">
+  <div class="ops-sidebar-inner">
+    <div class="ops-sidebar-head">
+      <span class="ops-sidebar-kicker">MDRRMO operations</span>
+      <strong><%= opsIsStaff ? 'Dispatch console' : opsIsDepartmentHead ? 'Department overview' : 'Command console' %></strong>
+    </div>
+
+    <nav class="ops-nav" aria-label="Operations pages">
+      <% if (opsIsDepartmentHead) { %>
+        <a class="ops-nav-link is-active" href="/department">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>
+          </svg>
+          <span>Analytics</span>
+        </a>
+      <% } else { %>
+        <a class="ops-nav-link <%= opsPage === 'board' || opsPage === 'report' ? 'is-active' : '' %>"
+          href="<%= opsBoardPath %>">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+          </svg>
+          <span><%= opsIsStaff ? 'Dispatch board' : 'Dashboard' %></span>
+        </a>
+
+        <% if (!opsIsStaff) { %>
+          <a class="ops-nav-link <%= opsPage === 'users' ? 'is-active' : '' %>" href="/admin/users">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
+              <path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>
+            </svg>
+            <span>User accounts</span>
+          </a>
+          <a class="ops-nav-link <%= opsPage === 'units' ? 'is-active' : '' %>" href="/admin/units">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>
+            </svg>
+            <span>Response units</span>
+          </a>
+          <a class="ops-nav-link <%= opsPage === 'settings' ? 'is-active' : '' %>" href="/admin/settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.6v-.2h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1z"/>
+            </svg>
+            <span>Account settings</span>
+          </a>
+        <% } %>
+      <% } %>
+
+      <a class="ops-nav-link" href="/" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14 3h7v7"/><path d="m21 3-9 9"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/>
+        </svg>
+        <span>Public report form</span>
+      </a>
+    </nav>
+
+    <% if (opsPage === 'board') { %>
+      <div class="ops-nav-group">
+        <span class="ops-nav-heading">On this page</span>
+        <nav class="ops-nav ops-nav-anchors" aria-label="Dashboard sections">
+          <a class="ops-anchor-link" href="#overview">Overview</a>
+          <% if (opsUrgent) { %><a class="ops-anchor-link" href="#urgent">Urgent requests</a><% } %>
+          <a class="ops-anchor-link" href="#active-dispatches">Active dispatches</a>
+          <a class="ops-anchor-link" href="#responders">Available responders</a>
+          <a class="ops-anchor-link" href="#capacity">Unit capacity</a>
+          <% if (!opsIsStaff) { %><a class="ops-anchor-link" href="#analytics">Analytics</a><% } %>
+          <a class="ops-anchor-link" href="#requests">All requests</a>
+        </nav>
+      </div>
+    <% } else if (opsPage === 'report') { %>
+      <div class="ops-nav-group">
+        <span class="ops-nav-heading">On this request</span>
+        <nav class="ops-nav ops-nav-anchors" aria-label="Request sections">
+          <a class="ops-anchor-link" href="#overview">Location and contact</a>
+          <a class="ops-anchor-link" href="#dispatch">Dispatch</a>
+          <% if (opsHasPhoto) { %><a class="ops-anchor-link" href="#photo">Photo</a><% } %>
+          <a class="ops-anchor-link" href="#message">What help is needed</a>
+          <% if (!opsStaffView) { %><a class="ops-anchor-link" href="#update">Update request</a><% } %>
+          <a class="ops-anchor-link" href="#details">Requester details</a>
+          <a class="ops-anchor-link" href="#activity">Activity</a>
+        </nav>
+      </div>
+    <% } else if (opsPage === 'units') { %>
+      <div class="ops-nav-group">
+        <span class="ops-nav-heading">On this page</span>
+        <nav class="ops-nav ops-nav-anchors" aria-label="Unit sections">
+          <a class="ops-anchor-link" href="#add-unit">Add a unit</a>
+          <a class="ops-anchor-link" href="#registered-units">Registered units</a>
+        </nav>
+      </div>
+    <% } else if (opsPage === 'users') { %>
+      <div class="ops-nav-group">
+        <span class="ops-nav-heading">On this page</span>
+        <nav class="ops-nav ops-nav-anchors" aria-label="User account sections">
+          <a class="ops-anchor-link" href="#create-account">Create account</a>
+          <a class="ops-anchor-link" href="#managed-accounts">Managed accounts</a>
+        </nav>
+      </div>
+    <% } else if (opsPage === 'settings') { %>
+      <div class="ops-nav-group">
+        <span class="ops-nav-heading">On this page</span>
+        <nav class="ops-nav ops-nav-anchors" aria-label="Settings sections">
+          <a class="ops-anchor-link" href="#account">Account</a>
+          <a class="ops-anchor-link" href="#password">Change password</a>
+          <a class="ops-anchor-link" href="#security">Security</a>
+        </nav>
+      </div>
+    <% } else if (opsPage === 'department') { %>
+      <div class="ops-nav-group">
+        <span class="ops-nav-heading">On this page</span>
+        <nav class="ops-nav ops-nav-anchors" aria-label="Analytics sections">
+          <a class="ops-anchor-link" href="#overview">Overview</a>
+          <a class="ops-anchor-link" href="#analytics">Charts and trends</a>
+          <a class="ops-anchor-link" href="#response-performance">Response performance</a>
+        </nav>
+      </div>
+    <% } %>
+
+    <div class="ops-sidebar-foot">
+      <a href="/track" target="_blank" rel="noopener">Open tracking page</a>
+    </div>
+  </div>
+</aside>

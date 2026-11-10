@@ -1,3 +1,8 @@
+<%
+const opsArea = Boolean(adminUser && (
+  path.startsWith('/admin') || path.startsWith('/staff') || path.startsWith('/department')
+));
+%>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -11,7 +16,7 @@
   <link rel="icon" href="/images/logo.png" type="image/png">
   <link rel="stylesheet" href="/css/style.css">
 </head>
-<body>
+<body class="<%= opsArea ? 'has-ops-sidebar' : '' %>">
   <a class="skip-link" href="#main">Skip to content</a>
 
   <a class="emergency-strip" href="tel:911">
@@ -67,7 +72,7 @@
             <button class="btn btn-outline btn-sm" type="submit">Log out</button>
           </form>
         <% } else { %>
-          <a class="btn btn-primary btn-sm" href="/admin/login">Staff login</a>
+          <a class="btn btn-primary btn-sm" href="/admin/login">Portal login</a>
         <% } %>
       </div>
     </div>
@@ -76,3 +81,8 @@
   <%- include('flash') %>
 
   <main id="main">
+    <% if (opsArea) { %>
+      <div class="ops-layout">
+        <%- include('ops-sidebar') %>
+        <div class="ops-content">
+    <% } %>

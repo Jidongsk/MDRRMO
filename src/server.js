@@ -4,10 +4,10 @@ const session = require('express-session');
 const helmet = require('helmet');
 
 const config = require('./config');
-const { db, adminSeeded, staffSeeded } = require('./db');
+const { db, adminSeeded, staffSeeded, departmentHeadSeeded } = require('./db');
 const SQLiteStore = require('./store');
 const { csrfProtection } = require('./csrf');
-const { requireAdmin, requireStaff } = require('./middleware/auth');
+const { requireAdmin, requireStaff, requireDepartmentHead } = require('./middleware/auth');
 const {
   formatDate,
   truncate,
@@ -24,6 +24,7 @@ const {
   UNIT_STATUSES,
   DISPATCH_STATUSES,
   DISPATCH_OUTCOMES,
+  ACCOUNT_ROLES,
   categoryLabel,
   urgencyLabel,
   statusLabel,
@@ -31,12 +32,14 @@ const {
   unitStatusLabel,
   dispatchStatusLabel,
   outcomeLabel,
+  accountRoleLabel,
 } = require('./constants');
 
 const publicRoutes = require('./routes/public');
 const authRoutes = require('./routes/auth');
 const adminRoutes = require('./routes/admin');
 const staffRoutes = require('./routes/staff');
+const departmentRoutes = require('./routes/department');
 
 const app = express();
 
@@ -102,7 +105,7 @@ app.use((req, res, next) => {
 app.use(csrfProtection);
 
 app.use((req, res, next) => {
-  if (req.path.startsWith('/admin') || req.path.startsWith('/staff')) {
+  if (req.path.startsWith('/admin') || req.path.startsWith('/staff') || req.path.startsWith('/department')) {
     res.set('Cache-Control', 'no-store');
   }
   next();
@@ -115,6 +118,7 @@ app.locals.UNIT_KINDS = UNIT_KINDS;
 app.locals.UNIT_STATUSES = UNIT_STATUSES;
 app.locals.DISPATCH_STATUSES = DISPATCH_STATUSES;
 app.locals.DISPATCH_OUTCOMES = DISPATCH_OUTCOMES;
+app.locals.ACCOUNT_ROLES = ACCOUNT_ROLES;
 app.locals.categoryLabel = categoryLabel;
 app.locals.urgencyLabel = urgencyLabel;
 app.locals.statusLabel = statusLabel;
@@ -122,6 +126,7 @@ app.locals.unitKindLabel = unitKindLabel;
 app.locals.unitStatusLabel = unitStatusLabel;
 app.locals.dispatchStatusLabel = dispatchStatusLabel;
 app.locals.outcomeLabel = outcomeLabel;
+app.locals.accountRoleLabel = accountRoleLabel;
 app.locals.formatDate = formatDate;
 app.locals.truncate = truncate;
 app.locals.hasCoordinates = hasCoordinates;
@@ -133,6 +138,7 @@ app.use('/', publicRoutes);
 app.use('/admin', authRoutes);
 app.use('/admin', requireAdmin, adminRoutes);
 app.use('/staff', requireStaff, staffRoutes);
+app.use('/department', requireDepartmentHead, departmentRoutes);
 
 app.use((req, res) => {
   res.status(404).render('error', {
@@ -174,6 +180,13 @@ const server = app.listen(config.port, () => {
     console.log(`  Password: ${config.staffPassword}`);
     console.log('  Staff sign in at /admin/login and land on the staff dispatch board.');
   }
+  if (departmentHeadSeeded) {
+    console.log('');
+    console.log('  First run: a department-head account was created.');
+    console.log(`  Username: ${config.departmentHeadUsername}`);
+    console.log(`  Password: ${config.departmentHeadPassword}`);
+    console.log('  Department heads sign in at /admin/login and land on read-only analytics.');
+  }
   if (!config.isProduction && config.sessionSecret === 'dev-only-insecure-secret-change-me') {
     console.log('');
     console.log('  Note: using the development session secret. Set SESSION_SECRET in .env.');
@@ -185,6 +198,7 @@ function shutdown() {
   server.close(() => {
     sessionStore.close();
     try {
+      db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
       db.close();
     } catch (error) {
       console.error('Failed to close database cleanly:', error.message);

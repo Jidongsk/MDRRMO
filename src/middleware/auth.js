@@ -1,17 +1,25 @@
+const { db } = require('../db');
+
 function homeForRole(role) {
-  return role === 'staff' ? '/staff' : '/admin';
+  if (role === 'staff') return '/staff';
+  if (role === 'department_head') return '/department';
+  return '/admin';
 }
 
 function isSafeRedirect(target) {
   return typeof target === 'string'
-    && (target.startsWith('/admin') || target.startsWith('/staff'))
+    && (target.startsWith('/admin') || target.startsWith('/staff') || target.startsWith('/department'))
     && !target.startsWith('//');
 }
 
 function requireRole(role) {
   return (req, res, next) => {
     if (req.session && req.session.adminId && req.session.adminRole === role) {
-      return next();
+      const account = db.prepare('SELECT role FROM admins WHERE id = ?').get(req.session.adminId);
+      if (account && account.role === req.session.adminRole) {
+        return next();
+      }
+      return req.session.destroy(() => res.redirect('/admin/login'));
     }
 
     if (req.session && req.session.adminId) {
@@ -29,5 +37,13 @@ function requireRole(role) {
 
 const requireAdmin = requireRole('admin');
 const requireStaff = requireRole('staff');
+const requireDepartmentHead = requireRole('department_head');
 
-module.exports = { requireAdmin, requireStaff, requireRole, isSafeRedirect, homeForRole };
+module.exports = {
+  requireAdmin,
+  requireStaff,
+  requireDepartmentHead,
+  requireRole,
+  isSafeRedirect,
+  homeForRole,
+};

@@ -40,7 +40,7 @@
 
     <div class="report-layout">
       <div class="report-main">
-        <div class="panel">
+        <div class="panel" id="overview">
           <div class="panel-head">
             <h2>Location and contact</h2>
           </div>
@@ -73,7 +73,7 @@
           </dl>
         </div>
 
-        <div class="panel dispatch-panel">
+        <div class="panel dispatch-panel" id="dispatch">
           <div class="panel-head panel-head-split">
             <div>
               <h2>Dispatch</h2>
@@ -222,7 +222,7 @@
         </div>
 
         <% if (report.photo_path) { %>
-          <div class="panel">
+          <div class="panel" id="photo">
             <div class="panel-head">
               <h2>Photo of the emergency</h2>
               <p>Submitted by the requester.</p>
@@ -236,7 +236,7 @@
           </div>
         <% } %>
 
-        <div class="panel">
+        <div class="panel" id="message">
           <div class="panel-head">
             <h2>What help is needed</h2>
           </div>
@@ -244,7 +244,7 @@
         </div>
 
         <% if (!staffView) { %>
-        <div class="panel">
+        <div class="panel" id="update">
           <div class="panel-head">
             <h2>Update request</h2>
             <p>Public updates appear on the resident's tracking page. Internal notes stay with the response team.</p>
@@ -294,7 +294,7 @@
       </div>
 
       <aside class="report-side">
-        <div class="panel">
+        <div class="panel" id="details">
           <div class="panel-head">
             <h3>Person requesting help</h3>
           </div>
@@ -312,7 +312,7 @@
           </dl>
         </div>
 
-        <div class="panel">
+        <div class="panel" id="activity">
           <div class="panel-head">
             <h3>Activity</h3>
           </div>

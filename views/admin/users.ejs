@@ -1,0 +1,125 @@
+<%- include('../partials/header') %>
+
+<section class="section admin-section">
+  <div class="container">
+    <div class="page-head">
+      <div>
+        <span class="eyebrow">MDRRMO dispatch operations</span>
+        <h1>User accounts</h1>
+        <p>Create and manage access for dispatch staff and department heads.</p>
+      </div>
+    </div>
+
+    <div class="panel" id="create-account">
+      <div class="panel-head">
+        <h2>Create an account</h2>
+        <p>Staff can manage dispatches. Department heads get read-only access to analytics.</p>
+      </div>
+
+      <form method="post" action="/admin/users">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+        <div class="form-row">
+          <div class="field">
+            <label for="username">Username <span class="req">*</span></label>
+            <input
+              type="text" id="username" name="username" maxlength="40" required
+              autocomplete="off"
+              value="<%= values.username || '' %>"
+              class="<%= errors.username ? 'is-invalid' : '' %>"
+              aria-invalid="<%= errors.username ? 'true' : 'false' %>"
+              placeholder="e.g. dispatcher.two">
+            <% if (errors.username) { %><p class="field-error"><%= errors.username %></p><% } %>
+          </div>
+
+          <div class="field">
+            <label for="role">Role <span class="req">*</span></label>
+            <select id="role" name="role" class="<%= errors.role ? 'is-invalid' : '' %>"
+              aria-invalid="<%= errors.role ? 'true' : 'false' %>">
+              <% roles.forEach(function (role) { %>
+                <option value="<%= role.value %>" <%= values.role === role.value ? 'selected' : '' %>><%= role.label %></option>
+              <% }); %>
+            </select>
+            <% if (errors.role) { %><p class="field-error"><%= errors.role %></p><% } %>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="password">Temporary password <span class="req">*</span></label>
+          <input
+            type="password" id="password" name="password" required minlength="10" maxlength="200"
+            autocomplete="new-password"
+            class="<%= errors.password ? 'is-invalid' : '' %>"
+            aria-invalid="<%= errors.password ? 'true' : 'false' %>">
+          <% if (errors.password) { %><p class="field-error"><%= errors.password %></p><% } %>
+          <p class="field-hint">At least 10 characters. Share it securely and have the user change it after signing in.</p>
+        </div>
+
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Create account</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="panel" id="managed-accounts">
+      <div class="panel-head panel-head-split">
+        <div>
+          <h2>Managed accounts</h2>
+          <p>Reset a password or remove access. Admin accounts cannot be managed here.</p>
+        </div>
+        <span class="tag"><%= users.length %> account<%= users.length === 1 ? '' : 's' %></span>
+      </div>
+
+      <% if (users.length === 0) { %>
+        <div class="empty-state">
+          <h3>No staff or department-head accounts yet</h3>
+          <p>Create an account above to give someone access to the dispatch portal.</p>
+        </div>
+      <% } else { %>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Username</th>
+                <th scope="col">Role</th>
+                <th scope="col">Last login</th>
+                <th scope="col">Created</th>
+                <th scope="col">Reset password</th>
+                <th scope="col">Remove</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% users.forEach(function (user) { %>
+                <tr>
+                  <td><strong><%= user.username %></strong></td>
+                  <td><span class="tag"><%= accountRoleLabel(user.role) %></span></td>
+                  <td><%= user.last_login_at ? formatDate(user.last_login_at) : 'Never' %></td>
+                  <td><%= formatDate(user.created_at) %></td>
+                  <td>
+                    <form method="post" action="/admin/users/<%= user.id %>/password" class="inline-status-form">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <label class="sr-only" for="password-<%= user.id %>">New password for <%= user.username %></label>
+                      <input type="password" id="password-<%= user.id %>" name="password" required
+                        minlength="10" maxlength="200" autocomplete="new-password"
+                        placeholder="New password">
+                      <button class="btn btn-ghost btn-sm" type="submit">Reset</button>
+                    </form>
+                  </td>
+                  <td>
+                    <form method="post" action="/admin/users/<%= user.id %>/delete"
+                      data-confirm="Remove access for <%= user.username %>? Their active session will also be revoked.">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <button class="btn btn-danger btn-sm" type="submit">Remove</button>
+                    </form>
+                  </td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</section>
+
+<%- include('../partials/footer') %>

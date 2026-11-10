@@ -12,13 +12,14 @@
       </div>
       <% if (!staffView) { %>
         <div class="page-head-actions">
+          <a class="btn btn-outline" href="/admin/users">User accounts</a>
           <a class="btn btn-outline" href="/admin/units">Manage units</a>
           <a class="btn btn-outline" href="/admin/settings">Account settings</a>
         </div>
       <% } %>
     </div>
 
-    <div class="stat-grid">
+    <div class="stat-grid" id="overview">
       <div class="stat-card">
         <span class="stat-label">Total</span>
         <span class="stat-value"><%= stats.total %></span>
@@ -54,7 +55,7 @@
     </div>
 
     <% if (stats.urgent > 0 && filters.urgency !== 'urgent') { %>
-      <div class="urgent-banner">
+      <div class="urgent-banner" id="urgent">
         <span class="urgent-banner-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>
@@ -69,7 +70,7 @@
       </div>
     <% } %>
 
-    <div class="panel dispatch-board">
+    <div class="panel dispatch-board" id="active-dispatches">
       <div class="panel-head panel-head-split">
         <div>
           <h2>Active dispatches</h2>
@@ -162,7 +163,7 @@
       <% } %>
     </div>
 
-    <div class="panel">
+    <div class="panel" id="responders">
       <div class="panel-head panel-head-split">
         <div>
           <h2>Available responders</h2>
@@ -211,7 +212,7 @@
       <% } %>
     </div>
 
-    <div class="panel">
+    <div class="panel" id="capacity">
       <div class="panel-head panel-head-split">
         <div>
           <h2>Available units by type</h2>
@@ -252,137 +253,10 @@
     </div>
 
     <% if (!staffView) { %>
-    <div class="analytics-grid">
-      <section class="chart-card chart-wide">
-        <div class="chart-head">
-          <div>
-            <h2>Requests over the last 14 days</h2>
-            <p class="chart-meta">
-              <%= analytics.trendTotal %> request<%= analytics.trendTotal === 1 ? '' : 's' %> received in this period
-            </p>
-          </div>
-        </div>
-        <svg class="chart-svg" viewBox="0 0 640 140" role="img"
-          aria-label="Bar chart of assistance requests received per day over the last 14 days">
-          <title>Assistance requests received per day over the last 14 days</title>
-          <% const trendPadLeft = 38; %>
-          <% const trendPadRight = 14; %>
-          <% const trendPadTop = 16; %>
-          <% const trendPadBottom = 30; %>
-          <% const trendWidth = 640; %>
-          <% const trendHeight = 140; %>
-          <% const plotWidth = trendWidth - trendPadLeft - trendPadRight; %>
-          <% const plotHeight = trendHeight - trendPadTop - trendPadBottom; %>
-          <% const slot = plotWidth / analytics.days.length; %>
-          <% const barWidth = Math.min(26, slot * 0.62); %>
-          <% for (let tick = 0; tick <= 4; tick += 1) { %>
-            <% const tickY = trendPadTop + plotHeight - (tick / 4) * plotHeight; %>
-            <% const tickValue = (analytics.trendMax / 4) * tick; %>
-            <line class="chart-grid-line" x1="<%= trendPadLeft %>" y1="<%= tickY %>"
-              x2="<%= trendWidth - trendPadRight %>" y2="<%= tickY %>"></line>
-            <text class="chart-axis-label" x="<%= trendPadLeft - 8 %>" y="<%= tickY + 3 %>"
-              text-anchor="end"><%= tickValue %></text>
-          <% } %>
-          <% analytics.days.forEach(function (day, index) { %>
-            <% const barHeight = (day.count / analytics.trendMax) * plotHeight; %>
-            <% const barX = trendPadLeft + slot * index + (slot - barWidth) / 2; %>
-            <% const barY = trendPadTop + plotHeight - barHeight; %>
-            <rect class="chart-bar" x="<%= barX %>" y="<%= barY %>" width="<%= barWidth %>"
-              height="<%= barHeight %>" rx="3">
-              <title><%= day.label %>: <%= day.count %> request<%= day.count === 1 ? '' : 's' %></title>
-            </rect>
-            <% if (index % 3 === 0 || index === analytics.days.length - 1) { %>
-              <text class="chart-axis-label" x="<%= trendPadLeft + slot * index + slot / 2 %>"
-                y="<%= trendHeight - 10 %>" text-anchor="middle"><%= day.label %></text>
-            <% } %>
-          <% }); %>
-        </svg>
-      </section>
-
-      <section class="chart-card">
-        <div class="chart-head">
-          <div>
-            <h2>Status breakdown</h2>
-            <p class="chart-meta">Where requests currently stand</p>
-          </div>
-        </div>
-        <div class="donut-wrap">
-          <svg class="donut-svg" viewBox="0 0 220 220" role="img"
-            aria-label="Donut chart of requests by status">
-            <title>Requests by status</title>
-            <circle class="donut-track" cx="110" cy="110" r="78" fill="none" stroke-width="24"></circle>
-            <% const circumference = 2 * Math.PI * 78; %>
-            <% let dashOffset = 0; %>
-            <% analytics.statuses.forEach(function (status) { %>
-              <% const segment = analytics.total ? (status.count / analytics.total) * circumference : 0; %>
-              <circle class="donut-segment status-<%= status.value %>" cx="110" cy="110" r="78"
-                fill="none" stroke-width="24"
-                stroke-dasharray="<%= segment %> <%= circumference - segment %>"
-                stroke-dashoffset="<%= -dashOffset %>"
-                transform="rotate(-90 110 110)">
-                <title><%= status.label %>: <%= status.count %></title>
-              </circle>
-              <% dashOffset += segment; %>
-            <% }); %>
-            <text class="donut-center-value" x="110" y="106" text-anchor="middle"><%= analytics.total %></text>
-            <text class="donut-center-label" x="110" y="128" text-anchor="middle">request<%= analytics.total === 1 ? '' : 's' %></text>
-          </svg>
-          <% if (analytics.statuses.length > 0) { %>
-            <ul class="chart-legend">
-              <% analytics.statuses.forEach(function (status) { %>
-                <li>
-                  <span class="legend-dot status-<%= status.value %>" aria-hidden="true"></span>
-                  <span><%= status.label %></span>
-                  <span class="legend-count"><%= status.count %> · <%= Math.round((status.count / analytics.total) * 100) %>%</span>
-                </li>
-              <% }); %>
-            </ul>
-          <% } else { %>
-            <p class="chart-empty">No requests yet.</p>
-          <% } %>
-        </div>
-      </section>
-
-      <section class="chart-card">
-        <div class="chart-head">
-          <div>
-            <h2>Requests by type</h2>
-            <p class="chart-meta">Most common kinds of assistance</p>
-          </div>
-        </div>
-        <% if (analytics.categories.length > 0) { %>
-          <% const categoryLabelWidth = 150; %>
-          <% const categoryValueWidth = 56; %>
-          <% const categoryWidth = 640; %>
-          <% const categoryBarArea = categoryWidth - categoryLabelWidth - categoryValueWidth; %>
-          <% const categoryRowHeight = 24; %>
-          <% const categoryHeight = analytics.categories.length * categoryRowHeight; %>
-          <svg class="chart-svg" viewBox="0 0 <%= categoryWidth %> <%= categoryHeight %>" role="img"
-            aria-label="Horizontal bar chart of requests by type of assistance">
-            <title>Requests by type of assistance</title>
-            <% analytics.categories.forEach(function (category, index) { %>
-              <% const rowY = index * categoryRowHeight; %>
-              <% const barWidth = (category.count / analytics.categoryMax) * categoryBarArea; %>
-              <text class="chart-row-label" x="0" y="<%= rowY + categoryRowHeight / 2 %>"
-                dominant-baseline="middle"><%= category.label %></text>
-              <rect class="chart-track" x="<%= categoryLabelWidth %>" y="<%= rowY + 8 %>"
-                width="<%= categoryBarArea %>" height="14" rx="4"></rect>
-              <rect class="chart-bar" x="<%= categoryLabelWidth %>" y="<%= rowY + 8 %>"
-                width="<%= barWidth %>" height="14" rx="4">
-                <title><%= category.label %>: <%= category.count %></title>
-              </rect>
-              <text class="chart-row-value" x="<%= categoryLabelWidth + categoryBarArea + 10 %>"
-                y="<%= rowY + categoryRowHeight / 2 %>" dominant-baseline="middle"><%= category.count %></text>
-            <% }); %>
-          </svg>
-        <% } else { %>
-          <p class="chart-empty">No requests yet.</p>
-        <% } %>
-      </section>
-    </div>
+    <%- include('../partials/analytics-charts') %>
     <% } %>
 
-    <div class="panel">
+    <div class="panel" id="requests">
       <form class="toolbar" method="get" action="<%= basePath %>">
         <div class="toolbar-search">
           <label for="q" class="sr-only">Search requests</label>

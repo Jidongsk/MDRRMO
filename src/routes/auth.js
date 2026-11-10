@@ -14,7 +14,7 @@ const loginLimiter = rateLimit({
   skipSuccessfulRequests: true,
   handler: (req, res) => {
     res.status(429).render('login', {
-      title: 'Staff login',
+      title: 'Responder login',
       username: '',
       error: 'Too many failed attempts. Please wait 15 minutes and try again.',
     });
@@ -28,7 +28,7 @@ router.get('/login', (req, res) => {
     return res.redirect(homeForRole(req.session.adminRole));
   }
   return res.render('login', {
-    title: 'Staff login',
+    title: 'Responder login',
     username: '',
     error: null,
   });
@@ -38,12 +38,12 @@ router.post('/login', loginLimiter, (req, res, next) => {
   const username = String(req.body.username || '').trim();
   const password = String(req.body.password || '');
 
-  const admin = db.prepare('SELECT * FROM admins WHERE username = ?').get(username);
+  const admin = db.prepare('SELECT * FROM admins WHERE username = ? COLLATE NOCASE').get(username);
   const passwordMatches = bcrypt.compareSync(password, admin ? admin.password_hash : DUMMY_HASH);
 
   if (!admin || !passwordMatches) {
     return res.status(401).render('login', {
-      title: 'Staff login',
+      title: 'Responder login',
       username,
       error: 'Incorrect username or password.',
     });
