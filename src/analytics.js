@@ -1,4 +1,4 @@
-const { CATEGORIES, STATUSES } = require('./constants');
+const { CATEGORIES, STATUSES, URGENCIES } = require('./constants');
 
 function chartCeiling(value) {
   return Math.max(4, Math.ceil(value / 4) * 4);
@@ -62,6 +62,40 @@ function buildAnalytics(db) {
     }))
     .filter((status) => status.count > 0);
 
+  const urgencyCounts = new Map(
+    db.prepare('SELECT urgency, COUNT(*) AS count FROM reports GROUP BY urgency')
+      .all()
+      .map((row) => [row.urgency, row.count])
+  );
+  const urgencies = URGENCIES
+    .map((urgency) => ({
+      value: urgency.value,
+      label: urgency.label,
+      count: urgencyCounts.get(urgency.value) || 0,
+    }))
+    .filter((urgency) => urgency.count > 0);
+
+  const barangayRows = db.prepare(`
+    SELECT barangay, COUNT(*) AS count
+    FROM reports
+    GROUP BY barangay
+    ORDER BY count DESC, barangay ASC
+    LIMIT 6
+  `).all();
+  const barangays = barangayRows.map((row) => ({
+    name: row.barangay,
+    count: row.count,
+    share: total ? row.count / total : 0,
+  }));
+  const barangayMax = Math.max(...barangays.map((row) => row.count), 1);
+
+  const openUrgent = db.prepare(`
+    SELECT COUNT(*) AS count
+    FROM reports
+    WHERE urgency IN ('high', 'critical')
+      AND status NOT IN ('resolved', 'closed')
+  `).get().count;
+
   return {
     days,
     trendTotal,
@@ -69,12 +103,16 @@ function buildAnalytics(db) {
     categories,
     categoryMax,
     statuses,
+    urgencies,
+    barangays,
+    barangayMax,
+    openUrgent,
     total,
   };
 }
 
 function buildDispatchMetrics(db) {
-  return db.prepare(`
+  const totals = db.prepare(`
     SELECT
       COUNT(*) AS completed,
       AVG((julianday(d.assigned_at) - julianday(r.created_at)) * 1440) AS avg_assignment_minutes,
@@ -92,6 +130,31 @@ function buildDispatchMetrics(db) {
     JOIN reports r ON r.id = d.report_id
     WHERE d.status = 'completed'
   `).get();
+
+  const buckets = db.prepare(`
+    SELECT
+      SUM(CASE WHEN minutes < 15 THEN 1 ELSE 0 END) AS under_15,
+      SUM(CASE WHEN minutes >= 15 AND minutes < 30 THEN 1 ELSE 0 END) AS under_30,
+      SUM(CASE WHEN minutes >= 30 AND minutes < 60 THEN 1 ELSE 0 END) AS under_60,
+      SUM(CASE WHEN minutes >= 60 THEN 1 ELSE 0 END) AS over_60,
+      COUNT(*) AS arrived
+    FROM (
+      SELECT (julianday(arrived_at) - julianday(assigned_at)) * 1440 AS minutes
+      FROM dispatches
+      WHERE arrived_at IS NOT NULL AND assigned_at IS NOT NULL
+    )
+  `).get();
+
+  return {
+    ...totals,
+    arrivalBuckets: [
+      { label: 'Under 15 min', count: buckets.under_15 || 0 },
+      { label: '15–30 min', count: buckets.under_30 || 0 },
+      { label: '30–60 min', count: buckets.under_60 || 0 },
+      { label: 'Over 60 min', count: buckets.over_60 || 0 },
+    ],
+    arrivals: buckets.arrived || 0,
+  };
 }
 
 module.exports = { buildAnalytics, buildDispatchMetrics };

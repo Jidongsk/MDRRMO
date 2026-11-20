@@ -286,7 +286,7 @@ function buildSamples() {
     const number = index + 1;
     const category = categories[index];
     const status = statuses[index];
-    const content = pick(CATEGORY_CONTENT[category]);
+    const content = pick(CATEGORY_CONTENT[category] || CATEGORY_CONTENT.other);
     const first = pick(FIRST_NAMES);
     const last = pick(LAST_NAMES);
     const barangay = pick(BARANGAYS);

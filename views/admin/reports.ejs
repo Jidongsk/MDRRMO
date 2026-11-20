@@ -1,0 +1,212 @@
+<%- include('../partials/header') %>
+
+<%
+const share = function (value) { return Math.round(value * 100) + '%'; };
+const minutes = function (value) { return value == null ? '—' : Math.round(value) + ' min'; };
+const responded = summary.response.arrivals || 0;
+const within15 = summary.response.arrived_within_15 || 0;
+%>
+
+<section class="section admin-section">
+  <div class="container">
+    <div class="page-head">
+      <div>
+        <h1>Reports</h1>
+        <p>Planning summary for the Super Admin. Counts cover requests received in the selected period.</p>
+      </div>
+      <div class="page-head-actions">
+        <a class="btn btn-primary" href="/admin/reports/export.csv?days=<%= summary.days %>">
+          Export CSV
+        </a>
+      </div>
+    </div>
+
+    <div class="report-bar">
+      <nav class="period-nav" aria-label="Report period">
+        <% periods.forEach(function (period) { %>
+          <a class="<%= summary.days === period.days ? 'is-active' : '' %>"
+            href="/admin/reports?days=<%= period.days %>"
+            <%= summary.days === period.days ? 'aria-current="true"' : '' %>><%= period.label %></a>
+        <% }); %>
+      </nav>
+      <p class="report-generated">
+        <%= periodLabel %> · <%= summary.total %> request<%= summary.total === 1 ? '' : 's' %> ·
+        generated <%= formatDate(summary.generatedAt) %>
+      </p>
+    </div>
+
+    <div class="stat-grid" id="overview">
+      <div class="stat-card">
+        <span class="stat-label">Requests received</span>
+        <span class="stat-value"><%= summary.total %></span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Still open</span>
+        <span class="stat-value"><%= summary.open %></span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Resolved or closed</span>
+        <span class="stat-value"><%= summary.resolved + summary.closed %></span>
+      </div>
+      <div class="stat-card stat-urgent">
+        <span class="stat-label">High or critical</span>
+        <span class="stat-value"><%= summary.highCritical %></span>
+      </div>
+    </div>
+
+    <div class="report-grid">
+      <section class="panel" id="barangays">
+        <div class="panel-head">
+          <h2>Requests by barangay</h2>
+          <p>Where assistance was needed in this period.</p>
+        </div>
+        <% if (summary.barangays.length > 0) { %>
+          <div class="table-wrap">
+            <table class="data-table report-table">
+              <thead>
+                <tr>
+                  <th scope="col">Barangay</th>
+                  <th scope="col" class="num">Requests</th>
+                  <th scope="col" class="num">Share</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% summary.barangays.forEach(function (row) { %>
+                  <tr>
+                    <td><%= row.name %></td>
+                    <td class="num"><strong><%= row.count %></strong></td>
+                    <td class="num muted"><%= share(row.share) %></td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        <% } else { %>
+          <p class="report-empty">No requests were received in this period.</p>
+        <% } %>
+      </section>
+
+      <section class="panel" id="types">
+        <div class="panel-head">
+          <h2>Requests by type</h2>
+          <p>Which kinds of assistance were most common.</p>
+        </div>
+        <% if (summary.categories.length > 0) { %>
+          <div class="table-wrap">
+            <table class="data-table report-table">
+              <thead>
+                <tr>
+                  <th scope="col">Type</th>
+                  <th scope="col" class="num">Requests</th>
+                  <th scope="col" class="num">Share</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% summary.categories.forEach(function (row) { %>
+                  <tr>
+                    <td><%= row.label %></td>
+                    <td class="num"><strong><%= row.count %></strong></td>
+                    <td class="num muted"><%= share(row.share) %></td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        <% } else { %>
+          <p class="report-empty">No requests were received in this period.</p>
+        <% } %>
+      </section>
+
+      <section class="panel" id="urgency">
+        <div class="panel-head">
+          <h2>Requests by urgency</h2>
+          <p>How many cases needed a fast response.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table report-table">
+            <thead>
+              <tr>
+                <th scope="col">Urgency</th>
+                <th scope="col" class="num">Requests</th>
+                <th scope="col" class="num">Share</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% summary.urgencies.forEach(function (row) { %>
+                <tr>
+                  <td><span class="badge urgency-<%= row.value %>"><%= row.label %></span></td>
+                  <td class="num"><strong><%= row.count %></strong></td>
+                  <td class="num muted"><%= share(row.share) %></td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel" id="status">
+        <div class="panel-head">
+          <h2>Requests by status</h2>
+          <p>How far the workload had progressed by the end of the period.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table report-table">
+            <thead>
+              <tr>
+                <th scope="col">Status</th>
+                <th scope="col" class="num">Requests</th>
+                <th scope="col" class="num">Share</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% summary.statuses.forEach(function (row) { %>
+                <tr>
+                  <td><span class="badge status-<%= row.value %>"><%= row.label %></span></td>
+                  <td class="num"><strong><%= row.count %></strong></td>
+                  <td class="num muted"><%= share(row.share) %></td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel report-wide" id="response">
+        <div class="panel-head">
+          <h2>Response times</h2>
+          <p>Measured on completed dispatches for requests received in this period.</p>
+        </div>
+        <% if (summary.response.completed > 0) { %>
+          <dl class="response-list">
+            <div class="response-item">
+              <dt>Completed dispatches</dt>
+              <dd><%= summary.response.completed %></dd>
+            </div>
+            <div class="response-item">
+              <dt>Average time to assign</dt>
+              <dd><%= minutes(summary.response.avg_assignment_minutes) %></dd>
+            </div>
+            <div class="response-item">
+              <dt>Average time to arrive</dt>
+              <dd><%= minutes(summary.response.avg_response_minutes) %></dd>
+            </div>
+            <div class="response-item">
+              <dt>Average time to complete</dt>
+              <dd><%= minutes(summary.response.avg_completion_minutes) %></dd>
+            </div>
+          </dl>
+          <% if (responded > 0) { %>
+            <p class="report-note">
+              <%= within15 %> of <%= responded %> recorded arrival<%= responded === 1 ? '' : 's' %>
+              (<%= share(within15 / responded) %>) happened within 15 minutes of assignment.
+            </p>
+          <% } %>
+        <% } else { %>
+          <p class="report-empty">No completed dispatches in this period.</p>
+        <% } %>
+      </section>
+    </div>
+  </div>
+</section>
+
+<%- include('../partials/footer') %>

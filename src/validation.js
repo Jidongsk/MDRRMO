@@ -6,6 +6,7 @@ const {
   UNIT_STATUS_VALUES,
   DISPATCH_OUTCOME_VALUES,
   ACCOUNT_ROLE_VALUES,
+  RESPONDER_AGENCY_VALUES,
 } = require('./constants');
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -160,6 +161,7 @@ function validateUnit(input = {}) {
   const values = {
     name: String(input.name || '').trim(),
     kind: String(input.kind || '').trim(),
+    agency: String(input.agency || '').trim(),
     contact: String(input.contact || '').trim(),
     status: String(input.status || 'available').trim(),
     notes: String(input.notes || '').trim(),
@@ -175,6 +177,10 @@ function validateUnit(input = {}) {
 
   if (!UNIT_KIND_VALUES.includes(values.kind)) {
     errors.kind = 'Choose a valid unit type.';
+  }
+
+  if (values.agency && !RESPONDER_AGENCY_VALUES.includes(values.agency)) {
+    errors.agency = 'Choose a valid responding agency.';
   }
 
   if (values.contact.length > 40) {
@@ -277,6 +283,7 @@ function validateNewUser(input = {}) {
     username: String(input.username || '').trim(),
     password: String(input.password || ''),
     role: String(input.role || '').trim(),
+    agency: String(input.agency || '').trim(),
   };
   const errors = {};
 
@@ -292,6 +299,12 @@ function validateNewUser(input = {}) {
 
   if (!ACCOUNT_ROLE_VALUES.includes(values.role)) {
     errors.role = 'Choose a valid account role.';
+  } else if (values.role === 'responder') {
+    if (!RESPONDER_AGENCY_VALUES.includes(values.agency)) {
+      errors.agency = 'Choose the responder agency.';
+    }
+  } else {
+    values.agency = '';
   }
 
   return { errors, values, isValid: Object.keys(errors).length === 0 };

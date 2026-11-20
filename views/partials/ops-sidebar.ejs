@@ -1,34 +1,49 @@
 <%
 const opsIsStaff = Boolean(adminUser && adminUser.role === 'staff');
 const opsIsDepartmentHead = Boolean(adminUser && adminUser.role === 'department_head');
-const opsBoardPath = opsIsStaff ? '/staff' : opsIsDepartmentHead ? '/department' : '/admin';
-const opsReportMatch = path.match(/^\/(?:admin|staff)\/reports\/\d+/);
+const opsIsResponder = Boolean(adminUser && adminUser.role === 'responder');
+const opsBoardPath = opsIsStaff ? '/staff' : opsIsDepartmentHead ? '/department' : opsIsResponder ? '/responder' : '/admin';
+const opsReportMatch = path.match(/^\/(?:admin|staff|responder)\/reports\/\d+/);
 const opsPage = path === '/admin' || path === '/staff'
   ? 'board'
-  : opsReportMatch
-    ? 'report'
-    : path === '/admin/units'
-      ? 'units'
-      : path === '/admin/users'
-        ? 'users'
-        : path === '/admin/settings'
-          ? 'settings'
-          : path === '/department'
-            ? 'department'
-            : 'other';
+  : path === '/responder'
+    ? 'inbox'
+    : opsReportMatch
+      ? 'report'
+      : path === '/admin/units'
+        ? 'units'
+        : path === '/admin/reports' || path === '/admin/reports/export.csv'
+          ? 'reports'
+          : path === '/admin/users'
+          ? 'users'
+          : path === '/admin/settings'
+            ? 'settings'
+            : path === '/department'
+              ? 'department'
+              : 'other';
 const opsHasPhoto = typeof report !== 'undefined' && report && report.photo_path;
 const opsStaffView = typeof staffView !== 'undefined' && Boolean(staffView);
 const opsUrgent = typeof stats !== 'undefined' && stats && stats.urgent > 0;
+const opsResponderUnread = typeof responderUnread !== 'undefined' ? Number(responderUnread) || 0 : 0;
+const opsResponderAgency = typeof responderAgencyShortLabel !== 'undefined' ? responderAgencyShortLabel : 'Agency';
 %>
 <aside class="ops-sidebar" aria-label="Operations navigation">
   <div class="ops-sidebar-inner">
     <div class="ops-sidebar-head">
-      <span class="ops-sidebar-kicker">MDRRMO operations</span>
-      <strong><%= opsIsStaff ? 'Dispatch console' : opsIsDepartmentHead ? 'Department overview' : 'Command console' %></strong>
+      <span class="ops-sidebar-kicker"><%= opsIsResponder ? opsResponderAgency + ' responder' : 'MDRRMO operations' %></span>
+      <strong><%= opsIsStaff ? 'Dispatch console' : opsIsDepartmentHead ? 'Department overview' : opsIsResponder ? 'Incident notifications' : 'Super Admin console' %></strong>
     </div>
 
     <nav class="ops-nav" aria-label="Operations pages">
-      <% if (opsIsDepartmentHead) { %>
+      <% if (opsIsResponder) { %>
+        <a class="ops-nav-link <%= opsPage === 'inbox' || opsPage === 'report' ? 'is-active' : '' %>" href="/responder">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>
+          </svg>
+          <span>Incident inbox</span>
+          <% if (opsResponderUnread > 0) { %><span class="ops-nav-badge"><%= opsResponderUnread %></span><% } %>
+        </a>
+      <% } else if (opsIsDepartmentHead) { %>
         <a class="ops-nav-link is-active" href="/department">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>
@@ -46,6 +61,12 @@ const opsUrgent = typeof stats !== 'undefined' && stats && stats.urgent > 0;
         </a>
 
         <% if (!opsIsStaff) { %>
+          <a class="ops-nav-link <%= opsPage === 'reports' ? 'is-active' : '' %>" href="/admin/reports">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 17v-4M12 17v-6M16 17v-2"/>
+            </svg>
+            <span>Reports</span>
+          </a>
           <a class="ops-nav-link <%= opsPage === 'users' ? 'is-active' : '' %>" href="/admin/users">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
@@ -76,7 +97,26 @@ const opsUrgent = typeof stats !== 'undefined' && stats && stats.urgent > 0;
       </a>
     </nav>
 
-    <% if (opsPage === 'board') { %>
+    <% if (opsIsResponder && opsPage === 'inbox') { %>
+      <div class="ops-nav-group">
+        <span class="ops-nav-heading">On this page</span>
+        <nav class="ops-nav ops-nav-anchors" aria-label="Inbox sections">
+          <a class="ops-anchor-link" href="#overview">Overview</a>
+          <a class="ops-anchor-link" href="#incidents">Incident notifications</a>
+        </nav>
+      </div>
+    <% } else if (opsIsResponder && opsPage === 'report') { %>
+      <div class="ops-nav-group">
+        <span class="ops-nav-heading">On this incident</span>
+        <nav class="ops-nav ops-nav-anchors" aria-label="Incident sections">
+          <a class="ops-anchor-link" href="#overview">Location and contact</a>
+          <% if (opsHasPhoto) { %><a class="ops-anchor-link" href="#photo">Photo</a><% } %>
+          <a class="ops-anchor-link" href="#message">What help is needed</a>
+          <a class="ops-anchor-link" href="#response">MDRRMO response</a>
+          <a class="ops-anchor-link" href="#details">Requester details</a>
+        </nav>
+      </div>
+    <% } else if (opsPage === 'board') { %>
       <div class="ops-nav-group">
         <span class="ops-nav-heading">On this page</span>
         <nav class="ops-nav ops-nav-anchors" aria-label="Dashboard sections">

@@ -9,9 +9,8 @@
 <section class="section quick-section" id="report">
   <div class="container">
     <div class="quick-head">
-      <span class="eyebrow">Report an incident</span>
-      <h2>What kind of emergency?</h2>
-      <p>Choose one type, then fill in the short form. You can attach a photo from your phone.</p>
+      <h1>Request help from MDRRMO</h1>
+      <p>Choose one type, then fill in the short form. You can attach a photo from your phone. For a life-threatening emergency, call 911.</p>
     </div>
 
     <div class="category-grid" role="radiogroup" aria-label="Emergency type">
@@ -155,6 +154,15 @@
             data-help="Someone is trapped, stranded, or cannot get out safely."
             <%= values.category === 'rescue' ? 'checked' : '' %>>
           <span class="category-chip-body">Rescue</span>
+        </label>
+        <label class="category-chip">
+          <input
+            type="radio" name="category" form="report-form" value="sea_emergency"
+            data-category-radio
+            data-label="Sea or maritime emergency"
+            data-help="A person, vessel, or incident in need of help at sea or along the coast."
+            <%= values.category === 'sea_emergency' ? 'checked' : '' %>>
+          <span class="category-chip-body">Sea emergency</span>
         </label>
         <label class="category-chip">
           <input

@@ -1,6 +1,9 @@
   <%
   const footerOps = Boolean(adminUser && (
-    path.startsWith('/admin') || path.startsWith('/staff') || path.startsWith('/department')
+    path.startsWith('/admin')
+    || path.startsWith('/staff')
+    || path.startsWith('/department')
+    || path.startsWith('/responder')
   ));
   %>
   <% if (footerOps) { %>

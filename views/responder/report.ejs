@@ -1,0 +1,181 @@
+<%- include('../partials/header') %>
+<% const canRespond = !report.agency_response_status && report.status !== 'resolved' && report.status !== 'closed'; %>
+
+<section class="section admin-section">
+  <div class="container">
+    <a class="back-link" href="<%= basePath %>">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      Back to incident inbox
+    </a>
+
+    <div class="page-head report-head">
+      <div>
+        <span class="report-ref"><%= report.reference %></span>
+        <h1><%= report.subject %></h1>
+        <div class="meta-row">
+          <span class="badge urgency-<%= report.urgency %>"><%= urgencyLabel(report.urgency) %> urgency</span>
+          <span class="tag"><%= categoryLabel(report.category) %></span>
+          <% if (report.agency_response_status) { %>
+            <span class="badge agency-<%= report.agency_response_status %>"><%= agencyResponseLabel(report.agency_response_status) %></span>
+          <% } %>
+          <span class="muted small">Received <%= formatDate(report.created_at) %></span>
+        </div>
+      </div>
+      <span class="badge badge-lg status-<%= report.status %>"><%= statusLabel(report.status) %></span>
+    </div>
+
+    <% if (report.urgency === 'critical' || report.urgency === 'high') { %>
+      <div class="priority-banner priority-<%= report.urgency %>">
+        <span class="priority-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>
+            <path d="M12 9v4M12 17h.01"/>
+          </svg>
+        </span>
+        <div>
+          <strong><%= report.urgency === 'critical' ? 'Critical incident - immediate attention needed' : 'High urgency - prioritize this incident' %></strong>
+          <p>Contact the resident and coordinate with MDRRMO dispatch before responding.</p>
+        </div>
+      </div>
+    <% } %>
+
+    <div class="report-layout">
+      <div class="report-main">
+        <div class="panel" id="overview">
+          <div class="panel-head">
+            <h2>Location and contact</h2>
+          </div>
+          <dl class="meta-list meta-list-inline detail-meta">
+            <div class="detail-location">
+              <dt>Barangay</dt>
+              <dd><%= report.barangay || 'Not provided' %></dd>
+            </div>
+            <% if (report.location) { %>
+              <div class="detail-location">
+                <dt><%= report.barangay ? 'Purok / landmark' : 'Location note' %></dt>
+                <dd><%= report.location %></dd>
+              </div>
+            <% } %>
+            <% if (hasCoordinates(report.latitude, report.longitude)) { %>
+              <div class="detail-location">
+                <dt>Map pin</dt>
+                <dd>
+                  <span class="mono small"><%= formatCoordinates(report.latitude, report.longitude) %></span>
+                  <span class="location-links">
+                    <a class="small" href="<%= mapUrl(report.latitude, report.longitude) %>" target="_blank" rel="noopener">View map</a>
+                    <a class="small" href="<%= directionsUrl(report.latitude, report.longitude) %>" target="_blank" rel="noopener">Directions</a>
+                  </span>
+                </dd>
+              </div>
+            <% } %>
+            <div><dt>Contact number</dt><dd><a href="tel:<%= report.phone %>"><%= report.phone || 'Not provided' %></a></dd></div>
+            <div><dt>People affected</dt><dd><%= report.people_affected ? report.people_affected : 'Not specified' %></dd></div>
+            <div><dt>Type</dt><dd><%= categoryLabel(report.category) %></dd></div>
+          </dl>
+        </div>
+
+        <% if (report.photo_path) { %>
+          <div class="panel" id="photo">
+            <div class="panel-head">
+              <h2>Photo of the incident</h2>
+              <p>Submitted by the requester.</p>
+            </div>
+            <a class="report-photo-link" href="<%= report.photo_path %>" target="_blank" rel="noopener">
+              <img
+                class="report-photo"
+                src="<%= report.photo_path %>"
+                alt="Photo submitted with request <%= report.reference %>">
+            </a>
+          </div>
+        <% } %>
+
+        <div class="panel" id="message">
+          <div class="panel-head">
+            <h2>What help is needed</h2>
+          </div>
+          <div class="message-body pre-wrap"><%= report.message %></div>
+        </div>
+      </div>
+
+      <aside class="report-side">
+        <div class="panel" id="agency-response">
+          <div class="panel-head">
+            <h3><%= responderAgencyShortLabel %> response</h3>
+          </div>
+
+          <% if (report.agency_response_status) { %>
+            <div class="notice notice-info">
+              <strong><%= responderAgencyShortLabel %> <%= agencyResponseLabel(report.agency_response_status).toLowerCase() %> this incident</strong>
+              <p>Responded by <%= report.agency_responded_by %> on <%= formatDate(report.agency_responded_at) %>. MDRRMO dispatch can see this response.</p>
+              <% if (report.agency_decline_reason) { %>
+                <p><strong>Reason:</strong> <%= report.agency_decline_reason %></p>
+              <% } %>
+            </div>
+          <% } else if (canRespond) { %>
+            <p class="muted small">Accept if your agency can handle this incident, or decline so MDRRMO dispatch can coordinate another response.</p>
+            <form method="post" action="/responder/reports/<%= report.id %>/response">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+              <div class="field">
+                <label for="reason">Reason if declining <span class="optional">(optional)</span></label>
+                <textarea id="reason" name="reason" rows="3" maxlength="500" placeholder="e.g. No available team for this incident."></textarea>
+              </div>
+
+              <div class="form-actions">
+                <button class="btn btn-primary" type="submit" name="action" value="accepted">Accept incident</button>
+                <button class="btn btn-danger" type="submit" name="action" value="declined">Decline incident</button>
+              </div>
+            </form>
+          <% } else { %>
+            <p class="muted small">This incident is closed and can no longer be accepted or declined.</p>
+          <% } %>
+        </div>
+
+        <div class="panel" id="response">
+          <div class="panel-head">
+            <h3>MDRRMO response</h3>
+          </div>
+          <% if (latestDispatch) { %>
+            <dl class="meta-list">
+              <div><dt>Unit</dt><dd><%= latestDispatch.unit_name %></dd></div>
+              <div><dt>Unit type</dt><dd><%= unitKindLabel(latestDispatch.unit_kind) %></dd></div>
+              <div><dt>Dispatch status</dt><dd><span class="badge dispatch-<%= latestDispatch.status %>"><%= dispatchStatusLabel(latestDispatch.status) %></span></dd></div>
+              <div><dt>Assigned</dt><dd><%= formatDate(latestDispatch.assigned_at) %></dd></div>
+              <% if (latestDispatch.eta_at) { %><div><dt>ETA</dt><dd><%= formatDate(latestDispatch.eta_at) %></dd></div><% } %>
+              <% if (latestDispatch.acknowledged_at) { %><div><dt>Accepted</dt><dd><%= latestDispatch.acknowledged_by %></dd></div><% } %>
+              <% if (latestDispatch.outcome) { %><div><dt>Outcome</dt><dd><%= outcomeLabel(latestDispatch.outcome) %></dd></div><% } %>
+            </dl>
+          <% } else { %>
+            <p class="muted small">MDRRMO has not assigned a response unit yet. Monitor this incident and coordinate with dispatch.</p>
+          <% } %>
+        </div>
+
+        <div class="panel" id="details">
+          <div class="panel-head">
+            <h3>Person requesting help</h3>
+          </div>
+          <dl class="meta-list">
+            <div><dt>Name</dt><dd><%= report.name || 'Anonymous' %></dd></div>
+            <div><dt>Contact</dt><dd><a href="tel:<%= report.phone %>"><%= report.phone || 'Not provided' %></a></dd></div>
+            <div><dt>Barangay</dt><dd><%= report.barangay || report.location || 'Not provided' %></dd></div>
+            <% if (report.barangay && report.location) { %>
+              <div><dt>Purok / landmark</dt><dd><%= report.location %></dd></div>
+            <% } %>
+            <div><dt>People affected</dt><dd><%= report.people_affected ? report.people_affected : 'Not specified' %></dd></div>
+          </dl>
+        </div>
+
+        <% if (report.admin_response) { %>
+          <div class="panel" id="update">
+            <div class="panel-head">
+              <h3>Public update</h3>
+            </div>
+            <p class="pre-wrap"><%= report.admin_response %></p>
+          </div>
+        <% } %>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<%- include('../partials/footer') %>

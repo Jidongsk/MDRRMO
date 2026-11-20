@@ -1,6 +1,9 @@
 <%
 const opsArea = Boolean(adminUser && (
-  path.startsWith('/admin') || path.startsWith('/staff') || path.startsWith('/department')
+  path.startsWith('/admin')
+  || path.startsWith('/staff')
+  || path.startsWith('/department')
+  || path.startsWith('/responder')
 ));
 %>
 <!DOCTYPE html>
@@ -52,7 +55,8 @@ const opsArea = Boolean(adminUser && (
           <a class="nav-link <%= path.startsWith('/track') ? 'is-active' : '' %>" href="/track">Track request</a>
         <% } %>
         <% if (adminUser && adminUser.role === 'admin' && path.startsWith('/admin')) { %>
-          <a class="nav-link <%= path === '/admin' || path.startsWith('/admin/reports') ? 'is-active' : '' %>" href="/admin">Dashboard</a>
+          <a class="nav-link <%= path === '/admin' || /^\/admin\/reports\/\d+$/.test(path) ? 'is-active' : '' %>" href="/admin">Dashboard</a>
+          <a class="nav-link <%= path === '/admin/reports' || path === '/admin/reports/export.csv' ? 'is-active' : '' %>" href="/admin/reports">Reports</a>
           <a class="nav-link <%= path.startsWith('/admin/units') ? 'is-active' : '' %>" href="/admin/units">Units</a>
           <a class="nav-link <%= path === '/admin/settings' ? 'is-active' : '' %>" href="/admin/settings">Settings</a>
         <% } %>

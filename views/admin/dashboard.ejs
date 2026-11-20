@@ -6,12 +6,12 @@
   <div class="container">
     <div class="page-head">
       <div>
-        <span class="eyebrow">MDRRMO dispatch operations</span>
         <h1><%= staffView ? 'Staff dispatch board' : 'Dispatch board' %></h1>
         <p>Review requests, assign response units, and track every dispatch from assignment to completion.</p>
       </div>
       <% if (!staffView) { %>
         <div class="page-head-actions">
+          <a class="btn btn-outline" href="/admin/reports">Reports</a>
           <a class="btn btn-outline" href="/admin/users">User accounts</a>
           <a class="btn btn-outline" href="/admin/units">Manage units</a>
           <a class="btn btn-outline" href="/admin/settings">Account settings</a>
@@ -135,7 +135,10 @@
                   </td>
                   <td>
                     <span class="cell-stack">
-                      <span><%= dispatch.unit_name %></span>
+                      <span>
+                        <%= dispatch.unit_name %>
+                        <% if (dispatch.unit_agency) { %><span class="tag"><%= responderAgencyShortLabel(dispatch.unit_agency) %></span><% } %>
+                      </span>
                       <span class="muted small"><%= unitKindLabel(dispatch.unit_kind) %></span>
                     </span>
                   </td>
@@ -162,99 +165,6 @@
         </div>
       <% } %>
     </div>
-
-    <div class="panel" id="responders">
-      <div class="panel-head panel-head-split">
-        <div>
-          <h2>Available responders</h2>
-          <p>Units ready for assignment and the capabilities or equipment recorded for each.</p>
-        </div>
-        <% if (!staffView) { %>
-          <a class="btn btn-outline btn-sm" href="/admin/units">Manage units</a>
-        <% } %>
-      </div>
-      <% if (availableResponders.length === 0) { %>
-        <div class="empty-state dispatch-empty">
-          <h3>No available responders</h3>
-          <p>Set a unit to Available or add a new response unit before dispatching.</p>
-          <% if (!staffView) { %>
-            <a class="btn btn-outline btn-sm" href="/admin/units">Manage units</a>
-          <% } %>
-        </div>
-      <% } else { %>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th scope="col">Responder</th>
-                <th scope="col">Type</th>
-                <th scope="col">Contact</th>
-                <th scope="col">Capabilities / notes</th>
-              </tr>
-            </thead>
-            <tbody>
-              <% availableResponders.forEach(function (unit) { %>
-                <tr>
-                  <td>
-                    <span class="cell-stack">
-                      <strong><%= unit.name %></strong>
-                      <span class="badge unit-available">Available</span>
-                    </span>
-                  </td>
-                  <td><span class="tag"><%= unitKindLabel(unit.kind) %></span></td>
-                  <td><%= unit.contact || '—' %></td>
-                  <td><%= unit.notes || 'No capabilities recorded' %></td>
-                </tr>
-              <% }); %>
-            </tbody>
-          </table>
-        </div>
-      <% } %>
-    </div>
-
-    <div class="panel" id="capacity">
-      <div class="panel-head panel-head-split">
-        <div>
-          <h2>Available units by type</h2>
-          <p>How many units of each type are ready for dispatch right now.</p>
-        </div>
-        <span class="tag"><%= stats.availableUnits %> of <%= stats.totalUnits %> available</span>
-      </div>
-      <% if (unitCapacity.length === 0) { %>
-        <div class="empty-state dispatch-empty">
-          <h3>No units registered</h3>
-          <p>Add ambulances, rescue teams, fire trucks, or other units to start tracking availability.</p>
-          <% if (!staffView) { %>
-            <a class="btn btn-outline btn-sm" href="/admin/units">Manage units</a>
-          <% } %>
-        </div>
-      <% } else { %>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th scope="col">Unit type</th>
-                <th scope="col">Available</th>
-                <th scope="col">Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              <% unitCapacity.forEach(function (kind) { %>
-                <tr>
-                  <td><span class="tag"><%= kind.label %></span></td>
-                  <td><strong><%= kind.available %></strong></td>
-                  <td><%= kind.total %></td>
-                </tr>
-              <% }); %>
-            </tbody>
-          </table>
-        </div>
-      <% } %>
-    </div>
-
-    <% if (!staffView) { %>
-    <%- include('../partials/analytics-charts') %>
-    <% } %>
 
     <div class="panel" id="requests">
       <form class="toolbar" method="get" action="<%= basePath %>">
@@ -379,7 +289,16 @@
                       </span>
                     </span>
                   </td>
-                  <td><span class="badge status-<%= report.status %>"><%= statusLabel(report.status) %></span></td>
+                  <td>
+                    <span class="cell-stack">
+                      <span class="badge status-<%= report.status %>"><%= statusLabel(report.status) %></span>
+                      <% if (report.agency_response_status) { %>
+                        <span class="badge agency-<%= report.agency_response_status %>">
+                          <%= agencyForCategory(report.category)?.shortLabel %> <%= agencyResponseLabel(report.agency_response_status) %>
+                        </span>
+                      <% } %>
+                    </span>
+                  </td>
                   <td>
                     <% if (report.dispatch_status) { %>
                       <span class="cell-stack">
@@ -416,6 +335,102 @@
         </div>
       <% } %>
     </div>
+
+    <div class="panel" id="responders">
+      <div class="panel-head panel-head-split">
+        <div>
+          <h2>Available responders</h2>
+          <p>Units ready for assignment and the capabilities or equipment recorded for each.</p>
+        </div>
+        <% if (!staffView) { %>
+          <a class="btn btn-outline btn-sm" href="/admin/units">Manage units</a>
+        <% } %>
+      </div>
+      <% if (availableResponders.length === 0) { %>
+        <div class="empty-state dispatch-empty">
+          <h3>No available responders</h3>
+          <p>Set a unit to Available or add a new response unit before dispatching.</p>
+          <% if (!staffView) { %>
+            <a class="btn btn-outline btn-sm" href="/admin/units">Manage units</a>
+          <% } %>
+        </div>
+      <% } else { %>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Responder</th>
+                <th scope="col">Type</th>
+                <th scope="col">Contact</th>
+                <th scope="col">Capabilities / notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% availableResponders.forEach(function (unit) { %>
+                <tr>
+                  <td>
+                    <span class="cell-stack">
+                      <strong><%= unit.name %></strong>
+                      <span>
+                        <span class="badge unit-available">Available</span>
+                        <% if (unit.agency) { %><span class="tag"><%= responderAgencyShortLabel(unit.agency) %></span><% } %>
+                      </span>
+                    </span>
+                  </td>
+                  <td><span class="tag"><%= unitKindLabel(unit.kind) %></span></td>
+                  <td><%= unit.contact || '—' %></td>
+                  <td><%= unit.notes || 'No capabilities recorded' %></td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </div>
+
+    <div class="panel" id="capacity">
+      <div class="panel-head panel-head-split">
+        <div>
+          <h2>Available units by type</h2>
+          <p>How many units of each type are ready for dispatch right now.</p>
+        </div>
+        <span class="tag"><%= stats.availableUnits %> of <%= stats.totalUnits %> available</span>
+      </div>
+      <% if (unitCapacity.length === 0) { %>
+        <div class="empty-state dispatch-empty">
+          <h3>No units registered</h3>
+          <p>Add ambulances, rescue teams, fire trucks, or other units to start tracking availability.</p>
+          <% if (!staffView) { %>
+            <a class="btn btn-outline btn-sm" href="/admin/units">Manage units</a>
+          <% } %>
+        </div>
+      <% } else { %>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Unit type</th>
+                <th scope="col">Available</th>
+                <th scope="col">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% unitCapacity.forEach(function (kind) { %>
+                <tr>
+                  <td><span class="tag"><%= kind.label %></span></td>
+                  <td><strong><%= kind.available %></strong></td>
+                  <td><%= kind.total %></td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </div>
+
+    <% if (!staffView) { %>
+    <%- include('../partials/analytics-charts') %>
+    <% } %>
   </div>
 </section>
 

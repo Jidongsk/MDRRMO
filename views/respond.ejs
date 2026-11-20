@@ -3,7 +3,6 @@
 <section class="section responder-section">
   <div class="container narrow">
     <div class="page-head">
-      <span class="eyebrow">Responder dispatch</span>
       <h1><%= dispatch.subject %></h1>
       <p>Use this private link to accept, update, and close the response for <strong><%= dispatch.reference %></strong>.</p>
     </div>
@@ -13,7 +12,7 @@
         <div>
           <span class="dispatch-label">Assigned unit</span>
           <h2><%= dispatch.unit_name %></h2>
-          <p><%= unitKindLabel(dispatch.unit_kind) %><% if (dispatch.unit_contact) { %> · <a href="tel:<%= dispatch.unit_contact %>"><%= dispatch.unit_contact %></a><% } %></p>
+          <p><%= unitKindLabel(dispatch.unit_kind) %><% if (dispatch.unit_contact) { %> &middot; <a href="tel:<%= dispatch.unit_contact %>"><%= dispatch.unit_contact %></a><% } %></p>
         </div>
         <span class="badge badge-lg dispatch-<%= dispatch.status %>">
           <%= dispatch.declined_at ? 'Declined' : dispatchStatusLabel(dispatch.status) %>

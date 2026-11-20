@@ -1,0 +1,162 @@
+<%- include('../partials/header') %>
+
+<section class="section admin-section" data-live-board data-live-seconds="<%= liveRefreshSeconds %>">
+  <div class="container">
+    <div class="page-head">
+      <div>
+        <h1><%= responderAgencyShortLabel %> incident inbox</h1>
+        <p>Incident reports assigned to your agency appear here. Open a report to view the location, contact details, and MDRRMO response status.</p>
+      </div>
+      <% if (responderUnread > 0) { %>
+        <div class="page-head-actions">
+          <form method="post" action="/responder/read">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="btn btn-primary" type="submit">Mark all as read</button>
+          </form>
+        </div>
+      <% } %>
+    </div>
+
+    <div class="stat-grid" id="overview">
+      <div class="stat-card stat-new">
+        <span class="stat-label">Unread</span>
+        <span class="stat-value"><%= stats.unread %></span>
+      </div>
+      <div class="stat-card stat-progress">
+        <span class="stat-label">Open incidents</span>
+        <span class="stat-value"><%= stats.open %></span>
+      </div>
+      <div class="stat-card stat-urgent">
+        <span class="stat-label">High / critical</span>
+        <span class="stat-value"><%= stats.urgent %></span>
+      </div>
+      <div class="stat-card stat-dispatch">
+        <span class="stat-label">Active dispatches</span>
+        <span class="stat-value"><%= stats.activeDispatches %></span>
+      </div>
+    </div>
+
+    <div class="panel" id="incidents">
+      <div class="panel-head panel-head-split">
+        <div>
+          <h2>Incident notifications</h2>
+          <p>New and open reports for <%= responderAgencyShortLabel %>, with urgent incidents shown first.</p>
+        </div>
+        <span class="live-indicator"><span class="live-dot" aria-hidden="true"></span> Live - updates every <%= liveRefreshSeconds %>s</span>
+      </div>
+
+      <form class="toolbar" method="get" action="/responder">
+        <div class="toolbar-select">
+          <label for="status" class="sr-only">Incident status</label>
+          <select id="status" name="status">
+            <option value="" <%= filters.status === 'open' ? 'selected' : '' %>>Open incidents</option>
+            <option value="all" <%= filters.status === 'all' ? 'selected' : '' %>>All statuses</option>
+            <% STATUSES.forEach(function (status) { %>
+              <option value="<%= status.value %>" <%= filters.status === status.value ? 'selected' : '' %>><%= status.label %></option>
+            <% }); %>
+          </select>
+        </div>
+        <button class="btn btn-primary btn-sm" type="submit">Apply</button>
+        <% if (hasFilters) { %>
+          <a class="btn btn-ghost btn-sm" href="/responder">Clear</a>
+        <% } %>
+      </form>
+
+      <% if (reports.length === 0) { %>
+        <div class="empty-state">
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>
+            </svg>
+          </div>
+          <h3>No incidents to show</h3>
+          <p>When a matching incident is reported, it will appear here automatically.</p>
+        </div>
+      <% } else { %>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Incident</th>
+                <th scope="col">Urgency</th>
+                <th scope="col">Type</th>
+                <th scope="col">Where</th>
+                <th scope="col">Status</th>
+                <th scope="col">MDRRMO dispatch</th>
+                <th scope="col">Received</th>
+                <th scope="col"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% reports.forEach(function (report) { %>
+                <tr>
+                  <td>
+                    <span class="cell-stack">
+                      <span>
+                        <% if (report.isNew) { %><span class="tag">New</span><% } %>
+                        <a class="report-link" href="/responder/reports/<%= report.id %>"><%= report.subject %></a>
+                      </span>
+                      <span class="report-ref"><%= report.reference %></span>
+                    </span>
+                  </td>
+                  <td><span class="badge urgency-<%= report.urgency %>"><%= urgencyLabel(report.urgency) %></span></td>
+                  <td><span class="tag"><%= categoryLabel(report.category) %></span></td>
+                  <td>
+                    <span class="cell-stack">
+                      <span><%= report.barangay || report.location || 'Not provided' %></span>
+                      <% if (report.barangay && report.location) { %>
+                        <span class="muted small"><%= report.location %></span>
+                      <% } %>
+                      <% if (hasCoordinates(report.latitude, report.longitude)) { %>
+                        <a class="small location-links" href="<%= mapUrl(report.latitude, report.longitude) %>" target="_blank" rel="noopener">Map pin</a>
+                      <% } %>
+                    </span>
+                  </td>
+                  <td>
+                    <span class="cell-stack">
+                      <span class="badge status-<%= report.status %>"><%= statusLabel(report.status) %></span>
+                      <% if (report.agency_response_status) { %>
+                        <span class="badge agency-<%= report.agency_response_status %>"><%= agencyResponseLabel(report.agency_response_status) %></span>
+                      <% } %>
+                    </span>
+                  </td>
+                  <td>
+                    <% if (report.dispatch_status) { %>
+                      <span class="cell-stack">
+                        <span class="badge dispatch-<%= report.dispatch_status %>"><%= dispatchStatusLabel(report.dispatch_status) %></span>
+                        <span class="muted small">
+                          <%= report.active_dispatch_count > 1 ? `${report.active_dispatch_count} units active` : report.unit_name %>
+                        </span>
+                      </span>
+                    <% } else { %>
+                      <span class="muted small">Awaiting dispatch</span>
+                    <% } %>
+                  </td>
+                  <td class="nowrap"><%= formatDate(report.created_at) %></td>
+                  <td class="row-actions">
+                    <a class="btn btn-ghost btn-sm" href="/responder/reports/<%= report.id %>">Open</a>
+                  </td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pagination">
+          <span class="muted small">Showing <%= firstShown %>-<%= lastShown %> of <%= total %></span>
+          <div class="pagination-links">
+            <% if (page > 1) { %>
+              <a class="btn btn-outline btn-sm" href="<%= pageUrl(page - 1) %>">Previous</a>
+            <% } %>
+            <span class="page-indicator">Page <%= page %> of <%= totalPages %></span>
+            <% if (page < totalPages) { %>
+              <a class="btn btn-outline btn-sm" href="<%= pageUrl(page + 1) %>">Next</a>
+            <% } %>
+          </div>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</section>
+
+<%- include('../partials/footer') %>

@@ -19,6 +19,12 @@ const config = {
   staffPassword: process.env.STAFF_PASSWORD || 'ChangeMeStaff123!',
   departmentHeadUsername: process.env.DEPARTMENT_HEAD_USERNAME || 'head',
   departmentHeadPassword: process.env.DEPARTMENT_HEAD_PASSWORD || 'ChangeMeHead123!',
+  bfpUsername: process.env.BFP_USERNAME || 'bfp',
+  bfpPassword: process.env.BFP_PASSWORD || 'BFP1234567',
+  pnpUsername: process.env.PNP_USERNAME || 'pnp',
+  pnpPassword: process.env.PNP_PASSWORD || 'PNP1234567',
+  marineUsername: process.env.MARINE_USERNAME || 'marine',
+  marinePassword: process.env.MARINE_PASSWORD || 'MARINE12345',
   databasePath: path.resolve(root, process.env.DATABASE_PATH || 'data/reports.db'),
 };
 

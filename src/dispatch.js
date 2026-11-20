@@ -6,6 +6,8 @@ const {
   dispatchStatusLabel,
   outcomeLabel,
   unitKindLabel,
+  agencyForCategory,
+  responderAgencyShortLabel,
 } = require('./constants');
 
 const ACTIVE_SQL = ACTIVE_DISPATCH_VALUES.map((value) => `'${value}'`).join(', ');
@@ -16,7 +18,7 @@ function newResponderToken() {
 
 function activeDispatchFor(db, reportId) {
   return db.prepare(`
-    SELECT d.*, u.name AS unit_name, u.kind AS unit_kind, u.contact AS unit_contact,
+    SELECT d.*, u.name AS unit_name, u.kind AS unit_kind, u.agency AS unit_agency, u.contact AS unit_contact,
            a.username AS assigned_by_username
     FROM dispatches d
     JOIN response_units u ON u.id = d.unit_id
@@ -29,7 +31,7 @@ function activeDispatchFor(db, reportId) {
 
 function activeDispatchesFor(db, reportId) {
   return db.prepare(`
-    SELECT d.*, u.name AS unit_name, u.kind AS unit_kind, u.contact AS unit_contact,
+    SELECT d.*, u.name AS unit_name, u.kind AS unit_kind, u.agency AS unit_agency, u.contact AS unit_contact,
            a.username AS assigned_by_username
     FROM dispatches d
     JOIN response_units u ON u.id = d.unit_id
@@ -44,7 +46,7 @@ function activeDispatchesFor(db, reportId) {
 
 function latestDispatchFor(db, reportId) {
   return db.prepare(`
-    SELECT d.*, u.name AS unit_name, u.kind AS unit_kind, u.contact AS unit_contact,
+    SELECT d.*, u.name AS unit_name, u.kind AS unit_kind, u.agency AS unit_agency, u.contact AS unit_contact,
            a.username AS assigned_by_username
     FROM dispatches d
     JOIN response_units u ON u.id = d.unit_id
@@ -57,7 +59,7 @@ function latestDispatchFor(db, reportId) {
 
 function dispatchByToken(db, token) {
   return db.prepare(`
-    SELECT d.*, u.name AS unit_name, u.kind AS unit_kind, u.contact AS unit_contact,
+    SELECT d.*, u.name AS unit_name, u.kind AS unit_kind, u.agency AS unit_agency, u.contact AS unit_contact,
            r.id AS report_id, r.reference, r.name AS report_name, r.phone AS report_phone,
            r.barangay, r.location, r.latitude, r.longitude,
            r.category, r.urgency, r.people_affected,
@@ -76,7 +78,7 @@ function listActiveDispatches(db) {
            d.acknowledged_at, d.acknowledged_by,
            r.id AS report_id, r.reference, r.subject, r.urgency, r.barangay,
            r.latitude, r.longitude,
-           u.name AS unit_name, u.kind AS unit_kind
+           u.name AS unit_name, u.kind AS unit_kind, u.agency AS unit_agency
     FROM dispatches d
     JOIN reports r ON r.id = d.report_id
     JOIN response_units u ON u.id = d.unit_id
@@ -88,13 +90,20 @@ function listActiveDispatches(db) {
   `).all();
 }
 
-function availableUnits(db) {
+function availableUnits(db, { category = '' } = {}) {
+  const agency = category ? agencyForCategory(category) : null;
+  const where = agency
+    ? "status = 'available' AND agency = ?"
+    : category
+      ? "status = 'available' AND agency IS NULL"
+      : "status = 'available'";
+
   return db.prepare(`
-    SELECT id, name, kind, contact, notes
+    SELECT id, name, kind, agency, contact, notes
     FROM response_units
-    WHERE status = 'available'
+    WHERE ${where}
     ORDER BY name ASC
-  `).all();
+  `).all(...(agency ? [agency.value] : []));
 }
 
 function nextDispatchStatuses(status) {
@@ -122,16 +131,30 @@ function addEvent(db, reportId, action, detail, actor, now) {
 
 function createDispatch(db, { reportId, unitId, adminId, username, etaMinutes, notes }) {
   return withTransaction(db, () => {
-    const report = db.prepare('SELECT id, status FROM reports WHERE id = ?').get(reportId);
+    const report = db.prepare('SELECT id, status, category FROM reports WHERE id = ?').get(reportId);
     if (!report) throw new Error('Request not found.');
     if (report.status === 'resolved' || report.status === 'closed') {
       throw new Error('This request is already closed. Reopen it before dispatching.');
     }
 
-    const unit = db.prepare('SELECT id, name, kind, status FROM response_units WHERE id = ?').get(unitId);
+    const unit = db.prepare(
+      'SELECT id, name, kind, status, agency FROM response_units WHERE id = ?'
+    ).get(unitId);
     if (!unit) throw new Error('Response unit not found.');
     if (unit.status !== 'available') {
       throw new Error(`${unit.name} is not available for dispatch.`);
+    }
+
+    const requiredAgency = agencyForCategory(report.category);
+    if (requiredAgency && unit.agency !== requiredAgency.value) {
+      throw new Error(
+        `${unit.name} is not a ${requiredAgency.shortLabel} unit. This request must be dispatched to ${requiredAgency.shortLabel}.`
+      );
+    }
+    if (!requiredAgency && unit.agency) {
+      throw new Error(
+        `${unit.name} belongs to ${responderAgencyShortLabel(unit.agency)}. Choose a general MDRRMO unit for this request.`
+      );
     }
 
     const now = new Date().toISOString();
@@ -321,4 +344,5 @@ module.exports = {
   createDispatch,
   acknowledgeDispatch,
   advanceDispatch,
+  withTransaction,
 };

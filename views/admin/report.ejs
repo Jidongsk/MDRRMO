@@ -1,6 +1,7 @@
 <%- include('../partials/header') %>
 <% const basePath = typeof locals.basePath === 'string' ? locals.basePath : '/admin'; %>
 <% const staffView = Boolean(locals.staffView); %>
+<% const reportAgency = agencyForCategory(report.category); %>
 
 <section class="section admin-section">
   <div class="container">
@@ -92,6 +93,7 @@
                     <div>
                       <span class="dispatch-label">Assigned unit</span>
                       <strong class="dispatch-unit"><%= dispatch.unit_name %></strong>
+                      <% if (dispatch.unit_agency) { %><span class="tag"><%= responderAgencyShortLabel(dispatch.unit_agency) %></span><% } %>
                       <span class="muted small"><%= unitKindLabel(dispatch.unit_kind) %><% if (dispatch.unit_contact) { %> · <%= dispatch.unit_contact %><% } %></span>
                     </div>
                     <div class="dispatch-head-status">
@@ -113,28 +115,6 @@
 
                   <% if (dispatch.notes) { %>
                     <p class="dispatch-notes"><strong>Dispatch note:</strong> <%= dispatch.notes %></p>
-                  <% } %>
-
-                  <% if (!dispatch.acknowledged_at) { %>
-                    <div class="notice notice-info dispatch-ack-notice">
-                      <strong>Awaiting responder acceptance</strong>
-                      <p>Send the private responder link to this unit so they can accept or decline.</p>
-                    </div>
-                  <% } %>
-
-                  <% if (dispatch.responderUrl) { %>
-                    <div class="responder-link-box">
-                      <div>
-                        <span class="dispatch-label">Private responder link</span>
-                        <code class="responder-url"><%= dispatch.responderUrl %></code>
-                      </div>
-                      <div class="responder-link-actions">
-                        <a class="btn btn-outline btn-sm" href="/respond/<%= dispatch.responder_token %>" target="_blank" rel="noopener">Open</a>
-                        <button class="btn btn-outline btn-sm" type="button" data-copy-text="<%= dispatch.responderUrl %>">Copy link</button>
-                        <a class="btn btn-outline btn-sm" href="<%= dispatch.smsUrl %>">SMS</a>
-                        <a class="btn btn-outline btn-sm" href="<%= dispatch.emailUrl %>">Email</a>
-                      </div>
-                    </div>
                   <% } %>
 
                   <div class="dispatch-actions">
@@ -160,7 +140,10 @@
             <div class="dispatch-last">
               <span class="dispatch-label">Last dispatch</span>
               <div class="dispatch-last-row">
-                <span><strong><%= latestDispatch.unit_name %></strong> · <%= unitKindLabel(latestDispatch.unit_kind) %></span>
+                <span>
+                  <strong><%= latestDispatch.unit_name %></strong> · <%= unitKindLabel(latestDispatch.unit_kind) %>
+                  <% if (latestDispatch.unit_agency) { %><span class="tag"><%= responderAgencyShortLabel(latestDispatch.unit_agency) %></span><% } %>
+                </span>
                 <span class="badge dispatch-<%= latestDispatch.status %>"><%= latestDispatch.declined_at ? 'Declined' : dispatchStatusLabel(latestDispatch.status) %></span>
               </div>
               <span class="muted small">
@@ -175,10 +158,22 @@
             </div>
           <% } %>
 
+          <% if (dispatchAgency) { %>
+            <div class="notice notice-info dispatch-agency-notice">
+              <p>This request is routed to <strong><%= dispatchAgency.shortLabel %></strong>, so only available <%= dispatchAgency.shortLabel %> units can be dispatched.</p>
+            </div>
+          <% } %>
+
           <% if (availableUnits.length === 0) { %>
             <div class="notice notice-info dispatch-empty-notice">
-              <strong>No available units</strong>
-              <p>Add a unit or set an existing unit to Available before dispatching.</p>
+              <strong>No available <%= dispatchAgency ? dispatchAgency.shortLabel + ' ' : '' %>units</strong>
+              <p>
+                <% if (dispatchAgency) { %>
+                  Set an existing <%= dispatchAgency.shortLabel %> unit to Available or add a new one before dispatching.
+                <% } else { %>
+                  Add a unit or set an existing MDRRMO unit to Available before dispatching.
+                <% } %>
+              </p>
               <% if (!staffView) { %>
                 <a class="btn btn-outline btn-sm" href="/admin/units">Manage units</a>
               <% } %>
@@ -294,6 +289,25 @@
       </div>
 
       <aside class="report-side">
+        <% if (reportAgency) { %>
+          <div class="panel" id="agency-response">
+            <div class="panel-head">
+              <h3><%= reportAgency.shortLabel %> response</h3>
+            </div>
+            <% if (report.agency_response_status) { %>
+              <div class="notice notice-info">
+                <strong><%= reportAgency.shortLabel %> <%= agencyResponseLabel(report.agency_response_status).toLowerCase() %> this incident</strong>
+                <p>Responded by <%= report.agency_responded_by %> on <%= formatDate(report.agency_responded_at) %>.</p>
+                <% if (report.agency_decline_reason) { %>
+                  <p><strong>Reason:</strong> <%= report.agency_decline_reason %></p>
+                <% } %>
+              </div>
+            <% } else { %>
+              <p class="muted small">Awaiting a response from <%= reportAgency.label %>.</p>
+            <% } %>
+          </div>
+        <% } %>
+
         <div class="panel" id="details">
           <div class="panel-head">
             <h3>Person requesting help</h3>

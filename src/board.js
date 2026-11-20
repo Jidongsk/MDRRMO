@@ -7,6 +7,7 @@ const {
   ACTIVE_DISPATCH_VALUES,
 } = require('./constants');
 const { listActiveDispatches, availableUnits } = require('./dispatch');
+const { buildDispatchMetrics } = require('./analytics');
 
 const ACTIVE_DISPATCH_SQL = ACTIVE_DISPATCH_VALUES.map((value) => `'${value}'`).join(', ');
 const PER_PAGE = 15;
@@ -91,7 +92,7 @@ function buildBoard(db, query = {}, basePath = '/admin') {
     SELECT r.id, r.reference, r.name, r.phone, r.email, r.barangay, r.location,
            r.latitude, r.longitude,
            r.category, r.urgency, r.people_affected, r.subject, r.status,
-           r.created_at, r.updated_at,
+           r.agency_response_status, r.created_at, r.updated_at,
            (
              SELECT d.status FROM dispatches d
              WHERE d.report_id = r.id AND d.status IN (${ACTIVE_DISPATCH_SQL})
@@ -184,24 +185,7 @@ function buildBoard(db, query = {}, basePath = '/admin') {
     .filter((kind) => kind.total > 0);
 
   const activeDispatches = listActiveDispatches(db);
-  const dispatchMetrics = db.prepare(`
-    SELECT
-      COUNT(*) AS completed,
-      AVG((julianday(d.assigned_at) - julianday(r.created_at)) * 1440) AS avg_assignment_minutes,
-      AVG(
-        CASE WHEN d.arrived_at IS NOT NULL
-          THEN (julianday(d.arrived_at) - julianday(d.assigned_at)) * 1440
-        END
-      ) AS avg_arrival_minutes,
-      AVG(
-        CASE WHEN d.completed_at IS NOT NULL
-          THEN (julianday(d.completed_at) - julianday(d.assigned_at)) * 1440
-        END
-      ) AS avg_completion_minutes
-    FROM dispatches d
-    JOIN reports r ON r.id = d.report_id
-    WHERE d.status = 'completed'
-  `).get();
+  const dispatchMetrics = buildDispatchMetrics(db);
 
   const pageUrl = (targetPage) => {
     const search = new URLSearchParams();

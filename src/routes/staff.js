@@ -39,7 +39,7 @@ router.get('/reports/:id', (req, res, next) => {
   const id = parseId(req.params.id);
   if (!id) return next();
 
-  const view = buildReportView(db, req, id);
+  const view = buildReportView(db, id);
   if (!view) return next();
 
   return res.render('admin/report', {

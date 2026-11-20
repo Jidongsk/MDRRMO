@@ -19,8 +19,10 @@ db.exec(`
     username TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'admin'
-      CHECK (role IN ('admin', 'staff', 'department_head')),
+      CHECK (role IN ('admin', 'staff', 'department_head', 'responder')),
+    agency TEXT,
     last_login_at TEXT,
+    responder_seen_at TEXT,
     created_at TEXT NOT NULL
   );
 
@@ -42,6 +44,11 @@ db.exec(`
       CHECK (status IN ('new', 'in_progress', 'resolved', 'closed')),
     admin_response TEXT,
     admin_note TEXT,
+    agency_response_status TEXT
+      CHECK (agency_response_status IN ('accepted', 'declined') OR agency_response_status IS NULL),
+    agency_responded_by TEXT,
+    agency_responded_at TEXT,
+    agency_decline_reason TEXT,
     photo_path TEXT,
     ip TEXT,
     created_at TEXT NOT NULL,
@@ -67,6 +74,8 @@ db.exec(`
     name TEXT NOT NULL UNIQUE,
     kind TEXT NOT NULL
       CHECK (kind IN ('ambulance', 'rescue', 'fire', 'medical', 'relief', 'other')),
+    agency TEXT
+      CHECK (agency IN ('bfp', 'pnp', 'marine') OR agency IS NULL),
     contact TEXT,
     notes TEXT,
     status TEXT NOT NULL DEFAULT 'available'
@@ -130,6 +139,10 @@ function migrateReports() {
     ['longitude', 'REAL'],
     ['urgency', "TEXT NOT NULL DEFAULT 'medium'"],
     ['people_affected', 'INTEGER'],
+    ['agency_response_status', 'TEXT'],
+    ['agency_responded_by', 'TEXT'],
+    ['agency_responded_at', 'TEXT'],
+    ['agency_decline_reason', 'TEXT'],
     ['photo_path', 'TEXT'],
   ];
 
@@ -144,6 +157,46 @@ function migrateReports() {
 }
 
 migrateReports();
+
+// Add the responding agency to units created by older versions and make the
+// existing vehicle units match their agency responder accounts.
+function migrateResponseUnits() {
+  const existing = new Set(
+    db.prepare('PRAGMA table_info(response_units)').all().map((column) => column.name)
+  );
+
+  if (!existing.has('agency')) {
+    db.exec('ALTER TABLE response_units ADD COLUMN agency TEXT');
+  }
+
+  db.exec(`
+    UPDATE response_units SET agency = 'bfp'
+    WHERE agency IS NULL AND (kind = 'fire' OR name LIKE '%FIRE%');
+
+    UPDATE response_units SET agency = 'pnp'
+    WHERE agency IS NULL AND (name LIKE '%POLICE%' OR name LIKE '%PNP%');
+
+    UPDATE response_units SET agency = 'marine'
+    WHERE agency IS NULL
+      AND (name LIKE '%MARINE%' OR name LIKE '%BOAT%' OR name LIKE '%COAST GUARD%');
+  `);
+
+  const marine = db.prepare("SELECT id FROM response_units WHERE agency = 'marine'").get();
+  if (!marine) {
+    const now = new Date().toISOString();
+    db.prepare(`
+      INSERT INTO response_units (name, kind, agency, notes, status, created_at, updated_at)
+      VALUES (?, 'rescue', 'marine', ?, 'available', ?, ?)
+    `).run(
+      'MARINE Rescue Boat 1',
+      'Coastal and maritime response boat with life vests and rescue equipment.',
+      now,
+      now
+    );
+  }
+}
+
+migrateResponseUnits();
 
 // Add responder-link and response-outcome fields to existing dispatches.
 function migrateDispatches() {
@@ -195,45 +248,75 @@ function migrateAdmins() {
 
 migrateAdmins();
 
-// Older databases restrict admins.role to admin/staff. Rebuild the table so
-// department-head accounts can be stored without losing existing accounts.
+// Older databases restrict admins.role and lack responder fields. Rebuild the
+// table only when the role constraint is outdated, preserving existing accounts.
 function migrateAdminRoles() {
-  const table = db.prepare(
+  let table = db.prepare(
     "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'admins'"
   ).get();
 
-  if (!table || !table.sql.includes('CHECK') || table.sql.includes("'department_head'")) {
-    return;
+  if (!table) return;
+
+  if (!table.sql.includes("'responder'")) {
+    const existing = new Set(
+      db.prepare('PRAGMA table_info(admins)').all().map((column) => column.name)
+    );
+    const sharedColumns = [
+      'id',
+      'username',
+      'password_hash',
+      'role',
+      'last_login_at',
+      'created_at',
+    ].filter((column) => existing.has(column));
+    const columnList = sharedColumns.join(', ');
+
+    db.exec('DROP TABLE IF EXISTS admins_new;');
+    db.exec('PRAGMA foreign_keys = OFF;');
+    db.exec('BEGIN');
+    try {
+      db.exec(`
+        CREATE TABLE admins_new (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          username TEXT NOT NULL UNIQUE,
+          password_hash TEXT NOT NULL,
+          role TEXT NOT NULL DEFAULT 'admin'
+            CHECK (role IN ('admin', 'staff', 'department_head', 'responder')),
+          agency TEXT,
+          last_login_at TEXT,
+          responder_seen_at TEXT,
+          created_at TEXT NOT NULL
+        );
+      `);
+      db.exec(`
+        INSERT INTO admins_new (${columnList})
+        SELECT ${columnList}
+        FROM admins;
+      `);
+      db.exec('DROP TABLE admins;');
+      db.exec('ALTER TABLE admins_new RENAME TO admins;');
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    } finally {
+      db.exec('PRAGMA foreign_keys = ON;');
+    }
+
+    table = db.prepare(
+      "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'admins'"
+    ).get();
   }
 
-  db.exec('DROP TABLE IF EXISTS admins_new;');
-  db.exec('PRAGMA foreign_keys = OFF;');
-  db.exec('BEGIN');
-  try {
-    db.exec(`
-      CREATE TABLE admins_new (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        username TEXT NOT NULL UNIQUE,
-        password_hash TEXT NOT NULL,
-        role TEXT NOT NULL DEFAULT 'admin'
-          CHECK (role IN ('admin', 'staff', 'department_head')),
-        last_login_at TEXT,
-        created_at TEXT NOT NULL
-      );
-    `);
-    db.exec(`
-      INSERT INTO admins_new (id, username, password_hash, role, last_login_at, created_at)
-      SELECT id, username, password_hash, role, last_login_at, created_at
-      FROM admins;
-    `);
-    db.exec('DROP TABLE admins;');
-    db.exec('ALTER TABLE admins_new RENAME TO admins;');
-    db.exec('COMMIT');
-  } catch (error) {
-    db.exec('ROLLBACK');
-    throw error;
-  } finally {
-    db.exec('PRAGMA foreign_keys = ON;');
+  const existing = new Set(
+    db.prepare('PRAGMA table_info(admins)').all().map((column) => column.name)
+  );
+
+  if (!existing.has('agency')) {
+    db.exec('ALTER TABLE admins ADD COLUMN agency TEXT');
+  }
+  if (!existing.has('responder_seen_at')) {
+    db.exec('ALTER TABLE admins ADD COLUMN responder_seen_at TEXT');
   }
 }
 
@@ -277,8 +360,37 @@ function seedDepartmentHead() {
   return true;
 }
 
+function seedResponder({ username, password, agency }) {
+  const existing = db.prepare(
+    'SELECT id FROM admins WHERE username = ? COLLATE NOCASE'
+  ).get(username);
+  if (existing) return null;
+
+  const now = new Date().toISOString();
+  const hash = bcrypt.hashSync(password, 12);
+  db.prepare(`
+    INSERT INTO admins (
+      username, password_hash, role, agency, responder_seen_at, created_at
+    )
+    VALUES (?, ?, 'responder', ?, ?, ?)
+  `).run(username, hash, agency, now, now);
+
+  return { username, password, agency };
+}
+
 const adminSeeded = seedAdmin();
 const staffSeeded = seedStaff();
 const departmentHeadSeeded = seedDepartmentHead();
+const respondersSeeded = [
+  { username: config.bfpUsername, password: config.bfpPassword, agency: 'bfp' },
+  { username: config.pnpUsername, password: config.pnpPassword, agency: 'pnp' },
+  { username: config.marineUsername, password: config.marinePassword, agency: 'marine' },
+].map(seedResponder).filter(Boolean);
 
-module.exports = { db, adminSeeded, staffSeeded, departmentHeadSeeded };
+module.exports = {
+  db,
+  adminSeeded,
+  staffSeeded,
+  departmentHeadSeeded,
+  respondersSeeded,
+};

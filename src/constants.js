@@ -44,6 +44,7 @@ const CATEGORIES = [
   { value: 'typhoon', label: 'Typhoon / strong winds' },
   { value: 'medical', label: 'Medical emergency' },
   { value: 'rescue', label: 'Rescue needed' },
+  { value: 'sea_emergency', label: 'Sea / maritime emergency' },
   { value: 'supplies', label: 'Food, water, or shelter' },
   { value: 'other', label: 'Other hazard or need' },
 ];
@@ -104,9 +105,31 @@ const DISPATCH_OUTCOMES = [
 
 const ACTIVE_DISPATCH_VALUES = ['assigned', 'en_route', 'on_scene'];
 
+const RESPONDER_AGENCIES = [
+  {
+    value: 'bfp',
+    label: 'Bureau of Fire Protection (BFP)',
+    shortLabel: 'BFP',
+    categories: ['fire'],
+  },
+  {
+    value: 'pnp',
+    label: 'Philippine National Police (PNP)',
+    shortLabel: 'PNP',
+    categories: ['crime'],
+  },
+  {
+    value: 'marine',
+    label: 'Marine / Coast Guard (MARINE)',
+    shortLabel: 'MARINE',
+    categories: ['sea_emergency'],
+  },
+];
+
 const ACCOUNT_ROLES = [
-  { value: 'staff', label: 'Staff — dispatch board' },
-  { value: 'department_head', label: 'Department head — read-only analytics' },
+  { value: 'staff', label: 'Staff - dispatch board' },
+  { value: 'department_head', label: 'Department head - read-only analytics' },
+  { value: 'responder', label: 'Agency responder - incident inbox' },
 ];
 
 const BARANGAY_VALUES = BARANGAYS.slice();
@@ -118,6 +141,7 @@ const UNIT_STATUS_VALUES = UNIT_STATUSES.map((status) => status.value);
 const DISPATCH_STATUS_VALUES = DISPATCH_STATUSES.map((status) => status.value);
 const DISPATCH_OUTCOME_VALUES = DISPATCH_OUTCOMES.map((outcome) => outcome.value);
 const ACCOUNT_ROLE_VALUES = ACCOUNT_ROLES.map((role) => role.value);
+const RESPONDER_AGENCY_VALUES = RESPONDER_AGENCIES.map((agency) => agency.value);
 
 const URGENCY_RANK = {
   critical: 0,
@@ -166,6 +190,35 @@ function accountRoleLabel(value) {
   return match ? match.label : value;
 }
 
+function agencyResponseLabel(value) {
+  if (value === 'accepted') return 'Accepted';
+  if (value === 'declined') return 'Declined';
+  return value || '';
+}
+
+function responderAgency(value) {
+  return RESPONDER_AGENCIES.find((agency) => agency.value === value) || null;
+}
+
+function responderAgencyLabel(value) {
+  const match = responderAgency(value);
+  return match ? match.label : value;
+}
+
+function responderAgencyShortLabel(value) {
+  const match = responderAgency(value);
+  return match ? match.shortLabel : value;
+}
+
+function categoriesForAgency(value) {
+  const match = responderAgency(value);
+  return match ? match.categories.slice() : [];
+}
+
+function agencyForCategory(value) {
+  return RESPONDER_AGENCIES.find((agency) => agency.categories.includes(value)) || null;
+}
+
 module.exports = {
   BARANGAYS,
   BARANGAY_VALUES,
@@ -178,6 +231,7 @@ module.exports = {
   DISPATCH_TRANSITIONS,
   DISPATCH_OUTCOMES,
   ACTIVE_DISPATCH_VALUES,
+  RESPONDER_AGENCIES,
   ACCOUNT_ROLES,
   CATEGORY_VALUES,
   URGENCY_VALUES,
@@ -187,6 +241,7 @@ module.exports = {
   DISPATCH_STATUS_VALUES,
   DISPATCH_OUTCOME_VALUES,
   ACCOUNT_ROLE_VALUES,
+  RESPONDER_AGENCY_VALUES,
   URGENCY_RANK,
   categoryLabel,
   urgencyLabel,
@@ -196,4 +251,10 @@ module.exports = {
   dispatchStatusLabel,
   outcomeLabel,
   accountRoleLabel,
+  agencyResponseLabel,
+  responderAgency,
+  responderAgencyLabel,
+  responderAgencyShortLabel,
+  categoriesForAgency,
+  agencyForCategory,
 };

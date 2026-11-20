@@ -2,47 +2,122 @@
   <section class="chart-card chart-wide" id="trend">
     <div class="chart-head">
       <div>
-        <h2>Requests over the last 14 days</h2>
+        <h2>Requests received, last 14 days</h2>
         <p class="chart-meta">
-          <%= analytics.trendTotal %> request<%= analytics.trendTotal === 1 ? '' : 's' %> received in this period
+          <%= analytics.trendTotal %> request<%= analytics.trendTotal === 1 ? '' : 's' %> in this period
+          · peak <%= Math.max(...analytics.days.map(function (day) { return day.count; }), 0) %> in a day
         </p>
       </div>
     </div>
-    <svg class="chart-svg" viewBox="0 0 640 140" role="img"
-      aria-label="Bar chart of assistance requests received per day over the last 14 days">
+    <%
+      const trendWidth = 640;
+      const trendHeight = 188;
+      const trendPadLeft = 42;
+      const trendPadRight = 16;
+      const trendPadTop = 20;
+      const trendPadBottom = 30;
+      const trendPlotW = trendWidth - trendPadLeft - trendPadRight;
+      const trendPlotH = trendHeight - trendPadTop - trendPadBottom;
+      const trendStep = analytics.days.length > 1 ? trendPlotW / (analytics.days.length - 1) : 0;
+      const trendPoints = analytics.days.map(function (day, index) {
+        return {
+          x: trendPadLeft + trendStep * index,
+          y: trendPadTop + trendPlotH - (day.count / analytics.trendMax) * trendPlotH,
+          day: day,
+        };
+      });
+      const trendLine = trendPoints
+        .map(function (point) { return point.x.toFixed(1) + ',' + point.y.toFixed(1); })
+        .join(' ');
+      const trendBaseline = trendPadTop + trendPlotH;
+      const trendLastX = trendPadLeft + trendStep * (analytics.days.length - 1);
+      const trendArea = trendPadLeft + ',' + trendBaseline + ' ' + trendLine + ' ' + trendLastX.toFixed(1) + ',' + trendBaseline;
+      const trendPeak = Math.max(...analytics.days.map(function (day) { return day.count; }), 0);
+    %>
+    <svg class="chart-svg" viewBox="0 0 <%= trendWidth %> <%= trendHeight %>" role="img"
+      aria-label="Line chart of assistance requests received per day over the last 14 days">
       <title>Assistance requests received per day over the last 14 days</title>
-      <% const trendPadLeft = 38; %>
-      <% const trendPadRight = 14; %>
-      <% const trendPadTop = 16; %>
-      <% const trendPadBottom = 30; %>
-      <% const trendWidth = 640; %>
-      <% const trendHeight = 140; %>
-      <% const plotWidth = trendWidth - trendPadLeft - trendPadRight; %>
-      <% const plotHeight = trendHeight - trendPadTop - trendPadBottom; %>
-      <% const slot = plotWidth / analytics.days.length; %>
-      <% const barWidth = Math.min(26, slot * 0.62); %>
       <% for (let tick = 0; tick <= 4; tick += 1) { %>
-        <% const tickY = trendPadTop + plotHeight - (tick / 4) * plotHeight; %>
-        <% const tickValue = (analytics.trendMax / 4) * tick; %>
+        <% const tickY = trendPadTop + trendPlotH - (tick / 4) * trendPlotH; %>
         <line class="chart-grid-line" x1="<%= trendPadLeft %>" y1="<%= tickY %>"
           x2="<%= trendWidth - trendPadRight %>" y2="<%= tickY %>"></line>
-        <text class="chart-axis-label" x="<%= trendPadLeft - 8 %>" y="<%= tickY + 3 %>"
-          text-anchor="end"><%= tickValue %></text>
+        <text class="chart-axis-label" x="<%= trendPadLeft - 10 %>" y="<%= tickY + 3 %>"
+          text-anchor="end"><%= (analytics.trendMax / 4) * tick %></text>
       <% } %>
-      <% analytics.days.forEach(function (day, index) { %>
-        <% const barHeight = (day.count / analytics.trendMax) * plotHeight; %>
-        <% const barX = trendPadLeft + slot * index + (slot - barWidth) / 2; %>
-        <% const barY = trendPadTop + plotHeight - barHeight; %>
-        <rect class="chart-bar" x="<%= barX %>" y="<%= barY %>" width="<%= barWidth %>"
-          height="<%= barHeight %>" rx="3">
-          <title><%= day.label %>: <%= day.count %> request<%= day.count === 1 ? '' : 's' %></title>
-        </rect>
-        <% if (index % 3 === 0 || index === analytics.days.length - 1) { %>
-          <text class="chart-axis-label" x="<%= trendPadLeft + slot * index + slot / 2 %>"
-            y="<%= trendHeight - 10 %>" text-anchor="middle"><%= day.label %></text>
+      <polygon class="chart-area" points="<%= trendArea %>"></polygon>
+      <polyline class="chart-line" points="<%= trendLine %>"></polyline>
+      <% trendPoints.forEach(function (point, index) { %>
+        <circle class="chart-point" cx="<%= point.x %>" cy="<%= point.y %>" r="3">
+          <title><%= point.day.label %>: <%= point.day.count %> request<%= point.day.count === 1 ? '' : 's' %></title>
+        </circle>
+        <% if (index % 3 === 0 || index === trendPoints.length - 1) { %>
+          <text class="chart-axis-label" x="<%= point.x %>" y="<%= trendHeight - 9 %>"
+            text-anchor="middle"><%= point.day.label %></text>
         <% } %>
       <% }); %>
     </svg>
+  </section>
+
+  <section class="chart-card" id="barangays">
+    <div class="chart-head">
+      <div>
+        <h2>Where requests come from</h2>
+        <p class="chart-meta">Top barangays by report count</p>
+      </div>
+    </div>
+    <% if (analytics.barangays.length > 0) { %>
+      <ol class="rank-list">
+        <% analytics.barangays.forEach(function (row) { %>
+          <li class="rank-row">
+            <span class="rank-name"><%= row.name %></span>
+            <span class="rank-track" aria-hidden="true">
+              <span class="rank-bar" style="width: <%= Math.round((row.count / analytics.barangayMax) * 100) %>%"></span>
+            </span>
+            <span class="rank-count"><%= row.count %></span>
+            <span class="rank-share"><%= Math.round(row.share * 100) %>%</span>
+          </li>
+        <% }); %>
+      </ol>
+    <% } else { %>
+      <p class="chart-empty">No requests yet.</p>
+    <% } %>
+  </section>
+
+  <section class="chart-card" id="urgency">
+    <div class="chart-head">
+      <div>
+        <h2>Urgency mix</h2>
+        <p class="chart-meta">
+          <% if (analytics.openUrgent > 0) { %>
+            <%= analytics.openUrgent %> high or critical still open
+          <% } else { %>
+            No open high or critical requests
+          <% } %>
+        </p>
+      </div>
+    </div>
+    <% const urgencyTotal = analytics.urgencies.reduce(function (sum, row) { return sum + row.count; }, 0); %>
+    <% if (urgencyTotal > 0) { %>
+      <div class="stack-bar" role="img"
+        aria-label="Urgency mix of all requests">
+        <% analytics.urgencies.forEach(function (row) { %>
+          <span class="stack-seg urgency-<%= row.value %>"
+            style="width: <%= ((row.count / urgencyTotal) * 100).toFixed(1) %>%"
+            title="<%= row.label %>: <%= row.count %>"></span>
+        <% }); %>
+      </div>
+      <ul class="chart-legend stack-legend">
+        <% analytics.urgencies.forEach(function (row) { %>
+          <li>
+            <span class="legend-dot urgency-<%= row.value %>" aria-hidden="true"></span>
+            <span><%= row.label %></span>
+            <span class="legend-count"><%= row.count %> · <%= Math.round((row.count / urgencyTotal) * 100) %>%</span>
+          </li>
+        <% }); %>
+      </ul>
+    <% } else { %>
+      <p class="chart-empty">No requests yet.</p>
+    <% } %>
   </section>
 
   <section class="chart-card" id="status">
@@ -112,9 +187,9 @@
           <text class="chart-row-label" x="0" y="<%= rowY + categoryRowHeight / 2 %>"
             dominant-baseline="middle"><%= category.label %></text>
           <rect class="chart-track" x="<%= categoryLabelWidth %>" y="<%= rowY + 8 %>"
-            width="<%= categoryBarArea %>" height="14" rx="4"></rect>
+            width="<%= categoryBarArea %>" height="14" rx="3"></rect>
           <rect class="chart-bar" x="<%= categoryLabelWidth %>" y="<%= rowY + 8 %>"
-            width="<%= barWidth %>" height="14" rx="4">
+            width="<%= barWidth %>" height="14" rx="3">
             <title><%= category.label %>: <%= category.count %></title>
           </rect>
           <text class="chart-row-value" x="<%= categoryLabelWidth + categoryBarArea + 10 %>"
@@ -125,4 +200,34 @@
       <p class="chart-empty">No requests yet.</p>
     <% } %>
   </section>
+
+  <% if (typeof dispatchMetrics !== 'undefined' && dispatchMetrics.arrivalBuckets) { %>
+    <section class="chart-card chart-wide" id="arrival-times">
+      <div class="chart-head">
+        <div>
+          <h2>Time from assignment to arrival</h2>
+          <p class="chart-meta">
+            <%= dispatchMetrics.arrivals %> recorded arrival<%= dispatchMetrics.arrivals === 1 ? '' : 's' %>
+            · average <%= dispatchMetrics.avg_arrival_minutes == null ? '—' : Math.round(dispatchMetrics.avg_arrival_minutes) + ' min' %>
+          </p>
+        </div>
+      </div>
+      <% if (dispatchMetrics.arrivals > 0) { %>
+        <% const arrivalMax = Math.max(...dispatchMetrics.arrivalBuckets.map(function (row) { return row.count; }), 1); %>
+        <div class="bucket-grid">
+          <% dispatchMetrics.arrivalBuckets.forEach(function (row) { %>
+            <div class="bucket">
+              <span class="bucket-value"><%= row.count %></span>
+              <span class="bucket-track" aria-hidden="true">
+                <span class="bucket-bar" style="width: <%= Math.round((row.count / arrivalMax) * 100) %>%"></span>
+              </span>
+              <span class="bucket-label"><%= row.label %></span>
+            </div>
+          <% }); %>
+        </div>
+      <% } else { %>
+        <p class="chart-empty">No arrivals recorded yet. Times appear once a unit marks itself on scene.</p>
+      <% } %>
+    </section>
+  <% } %>
 </div>

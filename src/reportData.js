@@ -4,6 +4,7 @@ const {
   availableUnits,
   nextDispatchStatuses,
 } = require('./dispatch');
+const { agencyForCategory } = require('./constants');
 
 function parseId(value) {
   const id = Number.parseInt(value, 10);
@@ -21,37 +22,22 @@ function timelineFor(db, reportId) {
   `).all(reportId);
 }
 
-function buildReportView(db, req, id) {
+function buildReportView(db, id) {
   const report = loadReport(db, id);
   if (!report) return null;
 
-  const origin = `${req.protocol}://${req.get('host')}`;
-  const activeDispatches = activeDispatchesFor(db, report.id).map((dispatch) => {
-    const responderUrl = dispatch.responder_token
-      ? `${origin}/respond/${dispatch.responder_token}`
-      : null;
-    const shareMessage = responderUrl
-      ? `MDRRMO dispatch for ${report.reference}: ${dispatch.unit_name}. Accept and update the response here: ${responderUrl}`
-      : '';
-
-    return {
-      ...dispatch,
-      responderUrl,
-      shareMessage,
-      smsUrl: shareMessage ? `sms:?&body=${encodeURIComponent(shareMessage)}` : null,
-      emailUrl: shareMessage
-        ? `mailto:?subject=${encodeURIComponent(`MDRRMO dispatch ${report.reference}`)}&body=${encodeURIComponent(shareMessage)}`
-        : null,
-      nextStatuses: nextDispatchStatuses(dispatch.status),
-    };
-  });
+  const activeDispatches = activeDispatchesFor(db, report.id).map((dispatch) => ({
+    ...dispatch,
+    nextStatuses: nextDispatchStatuses(dispatch.status),
+  }));
 
   return {
     report,
     events: timelineFor(db, report.id),
     activeDispatches,
     latestDispatch: latestDispatchFor(db, report.id),
-    availableUnits: availableUnits(db),
+    availableUnits: availableUnits(db, { category: report.category }),
+    dispatchAgency: agencyForCategory(report.category),
   };
 }
 

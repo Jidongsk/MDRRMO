@@ -3,20 +3,27 @@ const { db } = require('../db');
 function homeForRole(role) {
   if (role === 'staff') return '/staff';
   if (role === 'department_head') return '/department';
+  if (role === 'responder') return '/responder';
   return '/admin';
 }
 
 function isSafeRedirect(target) {
   return typeof target === 'string'
-    && (target.startsWith('/admin') || target.startsWith('/staff') || target.startsWith('/department'))
+    && (
+      target.startsWith('/admin')
+      || target.startsWith('/staff')
+      || target.startsWith('/department')
+      || target.startsWith('/responder')
+    )
     && !target.startsWith('//');
 }
 
 function requireRole(role) {
   return (req, res, next) => {
     if (req.session && req.session.adminId && req.session.adminRole === role) {
-      const account = db.prepare('SELECT role FROM admins WHERE id = ?').get(req.session.adminId);
+      const account = db.prepare('SELECT role, agency FROM admins WHERE id = ?').get(req.session.adminId);
       if (account && account.role === req.session.adminRole) {
+        req.account = account;
         return next();
       }
       return req.session.destroy(() => res.redirect('/admin/login'));
@@ -38,11 +45,13 @@ function requireRole(role) {
 const requireAdmin = requireRole('admin');
 const requireStaff = requireRole('staff');
 const requireDepartmentHead = requireRole('department_head');
+const requireResponder = requireRole('responder');
 
 module.exports = {
   requireAdmin,
   requireStaff,
   requireDepartmentHead,
+  requireResponder,
   requireRole,
   isSafeRedirect,
   homeForRole,

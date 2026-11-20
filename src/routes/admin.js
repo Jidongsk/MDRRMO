@@ -21,6 +21,7 @@ const {
   UNIT_STATUSES,
   UNIT_STATUS_VALUES,
   ACTIVE_DISPATCH_VALUES,
+  RESPONDER_AGENCIES,
   ACCOUNT_ROLES,
   categoryLabel,
   urgencyLabel,
@@ -30,6 +31,12 @@ const {
   dispatchStatusLabel,
 } = require('../constants');
 const { buildAnalytics, buildDispatchMetrics } = require('../analytics');
+const {
+  PERIODS,
+  parsePeriod,
+  buildReportSummary,
+  buildReportCsv,
+} = require('../reports');
 const {
   activeDispatchFor,
   listActiveDispatches,
@@ -70,6 +77,7 @@ function renderUnits(req, res, { status = 200, values = {}, errors = {} } = {}) 
   return res.status(status).render('admin/units', {
     title: 'Response units',
     units: unitsWithAssignments(),
+    agencies: RESPONDER_AGENCIES,
     values,
     errors,
   });
@@ -77,16 +85,20 @@ function renderUnits(req, res, { status = 200, values = {}, errors = {} } = {}) 
 
 function renderUsers(req, res, { status = 200, values = {}, errors = {} } = {}) {
   const users = db.prepare(`
-    SELECT id, username, role, last_login_at, created_at
+    SELECT id, username, role, agency, last_login_at, created_at
     FROM admins
-    WHERE role IN ('staff', 'department_head')
-    ORDER BY CASE role WHEN 'staff' THEN 0 ELSE 1 END, username COLLATE NOCASE
+    WHERE role IN ('staff', 'department_head', 'responder')
+    ORDER BY
+      CASE role WHEN 'staff' THEN 0 WHEN 'department_head' THEN 1 ELSE 2 END,
+      agency ASC,
+      username COLLATE NOCASE
   `).all();
 
   return res.status(status).render('admin/users', {
     title: 'User accounts',
     users,
     roles: ACCOUNT_ROLES,
+    agencies: RESPONDER_AGENCIES,
     values,
     errors,
   });
@@ -180,7 +192,7 @@ router.get('/', (req, res) => {
     SELECT r.id, r.reference, r.name, r.phone, r.email, r.barangay, r.location,
            r.latitude, r.longitude,
            r.category, r.urgency, r.people_affected, r.subject, r.status,
-           r.created_at, r.updated_at,
+           r.agency_response_status, r.created_at, r.updated_at,
            (
              SELECT d.status FROM dispatches d
              WHERE d.report_id = r.id AND d.status IN (${ACTIVE_DISPATCH_SQL})
@@ -319,11 +331,33 @@ router.get('/', (req, res) => {
   });
 });
 
+router.get('/reports', (req, res) => {
+  const days = parsePeriod(req.query.days);
+  const summary = buildReportSummary(db, days);
+
+  return res.render('admin/reports', {
+    title: 'Reports',
+    summary,
+    periods: PERIODS,
+    periodLabel: PERIODS.find((period) => period.days === days).label,
+  });
+});
+
+router.get('/reports/export.csv', (req, res) => {
+  const days = parsePeriod(req.query.days);
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="mdrrmo-requests-${days > 0 ? `${days}-days` : 'all-time'}.csv"`
+  );
+  return res.send(buildReportCsv(db, days));
+});
+
 router.get('/reports/:id', (req, res, next) => {
   const id = parseId(req.params.id);
   if (!id) return next();
 
-  const view = buildReportView(db, req, id);
+  const view = buildReportView(db, id);
   if (!view) return next();
 
   return res.render('admin/report', {
@@ -463,11 +497,12 @@ router.post('/units', (req, res) => {
 
   const now = new Date().toISOString();
   db.prepare(`
-    INSERT INTO response_units (name, kind, contact, notes, status, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO response_units (name, kind, agency, contact, notes, status, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     values.name,
     values.kind,
+    values.agency || null,
     values.contact || null,
     values.notes || null,
     values.status,
@@ -525,9 +560,15 @@ router.post('/users', (req, res) => {
 
   const hash = bcrypt.hashSync(values.password, 12);
   db.prepare(`
-    INSERT INTO admins (username, password_hash, role, created_at)
-    VALUES (?, ?, ?, ?)
-  `).run(values.username, hash, values.role, new Date().toISOString());
+    INSERT INTO admins (username, password_hash, role, agency, created_at)
+    VALUES (?, ?, ?, ?, ?)
+  `).run(
+    values.username,
+    hash,
+    values.role,
+    values.agency || null,
+    new Date().toISOString()
+  );
 
   flash(req, 'success', `Account "${values.username}" created.`);
   return res.redirect('/admin/users');
@@ -538,7 +579,7 @@ router.post('/users/:id/password', (req, res, next) => {
   if (!id) return next();
 
   const user = db.prepare(
-    "SELECT id, username FROM admins WHERE id = ? AND role IN ('staff', 'department_head')"
+    "SELECT id, username FROM admins WHERE id = ? AND role IN ('staff', 'department_head', 'responder')"
   ).get(id);
   if (!user) return next();
 
@@ -560,7 +601,7 @@ router.post('/users/:id/delete', (req, res, next) => {
   if (!id) return next();
 
   const user = db.prepare(
-    "SELECT id, username FROM admins WHERE id = ? AND role IN ('staff', 'department_head')"
+    "SELECT id, username FROM admins WHERE id = ? AND role IN ('staff', 'department_head', 'responder')"
   ).get(id);
   if (!user) return next();
 
