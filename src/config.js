@@ -26,6 +26,7 @@ const config = {
   marineUsername: process.env.MARINE_USERNAME || 'marine',
   marinePassword: process.env.MARINE_PASSWORD || 'MARINE12345',
   databasePath: path.resolve(root, process.env.DATABASE_PATH || 'data/reports.db'),
+  uploadsDir: path.resolve(root, process.env.UPLOADS_DIR || 'public/uploads/reports'),
 };
 
 if (config.isProduction && config.sessionSecret === defaultSecret) {

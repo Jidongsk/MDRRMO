@@ -80,6 +80,9 @@ app.use(helmet({
 
 app.use(express.static(path.join(config.root, 'public'), { maxAge: '1d', etag: true }));
 
+// Uploaded photos can live outside public/ on hosts with a persistent disk.
+app.use('/uploads', express.static(path.dirname(config.uploadsDir), { maxAge: '1d', etag: true }));
+
 app.use(express.urlencoded({ extended: false, limit: '200kb' }));
 
 const sessionStore = new SQLiteStore(db, { ttlMs: config.sessionMaxAgeMs });

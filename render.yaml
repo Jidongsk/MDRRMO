@@ -1,0 +1,58 @@
+# Render blueprint for MDRRMO Assistance.
+#
+# The disk is the whole point: SQLite and uploaded photos must survive deploys.
+# Render only allows disks on paid instance types, so this service is `starter`
+# (~$7/month). On the `free` plan the app still runs, but every deploy or
+# restart wipes the database and photos.
+services:
+  - type: web
+    name: mdrrmo
+    runtime: node
+    plan: starter
+    region: singapore
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 24
+      - key: DATABASE_PATH
+        value: /var/data/reports.db
+      - key: UPLOADS_DIR
+        value: /var/data/uploads/reports
+      - key: SESSION_SECRET
+        generateValue: true
+      # Demo accounts, created only on the first boot when the database is empty.
+      # Change these in the dashboard before the defense, or change the passwords
+      # from Super Admin > Settings after logging in.
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD
+        value: MDRRMOADMIN123
+      - key: STAFF_USERNAME
+        value: staff
+      - key: STAFF_PASSWORD
+        value: staff12345
+      - key: DEPARTMENT_HEAD_USERNAME
+        value: head
+      - key: DEPARTMENT_HEAD_PASSWORD
+        value: head123
+      - key: BFP_USERNAME
+        value: bfp
+      - key: BFP_PASSWORD
+        value: BFP1234567
+      - key: PNP_USERNAME
+        value: pnp
+      - key: PNP_PASSWORD
+        value: PNP1234567
+      - key: MARINE_USERNAME
+        value: marine
+      - key: MARINE_PASSWORD
+        value: MARINE12345
+    disk:
+      name: mdrrmo-data
+      mountPath: /var/data
+      sizeGB: 1

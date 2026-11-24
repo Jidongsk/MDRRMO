@@ -4,7 +4,7 @@ const path = require('path');
 const multer = require('multer');
 const config = require('./config');
 
-const uploadDir = path.join(config.root, 'public', 'uploads', 'reports');
+const uploadDir = config.uploadsDir;
 const MIME_EXTENSIONS = {
   'image/jpeg': '.jpg',
   'image/png': '.png',
