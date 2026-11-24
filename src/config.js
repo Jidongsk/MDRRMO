@@ -18,7 +18,7 @@ const config = {
   staffUsername: process.env.STAFF_USERNAME || 'staff',
   staffPassword: process.env.STAFF_PASSWORD || 'ChangeMeStaff123!',
   departmentHeadUsername: process.env.DEPARTMENT_HEAD_USERNAME || 'head',
-  departmentHeadPassword: process.env.DEPARTMENT_HEAD_PASSWORD || 'ChangeMeHead123!',
+  departmentHeadPassword: process.env.DEPARTMENT_HEAD_PASSWORD || 'head123',
   bfpUsername: process.env.BFP_USERNAME || 'bfp',
   bfpPassword: process.env.BFP_PASSWORD || 'BFP1234567',
   pnpUsername: process.env.PNP_USERNAME || 'pnp',

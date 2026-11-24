@@ -127,7 +127,7 @@ const RESPONDER_AGENCIES = [
 ];
 
 const ACCOUNT_ROLES = [
-  { value: 'staff', label: 'Staff - dispatch board' },
+  { value: 'staff', label: 'MDRRMO personnel - receives and validates reports' },
   { value: 'department_head', label: 'Department head - read-only analytics' },
   { value: 'responder', label: 'Agency responder - incident inbox' },
 ];

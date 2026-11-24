@@ -197,10 +197,10 @@ const server = app.listen(config.port, () => {
   }
   if (staffSeeded) {
     console.log('');
-    console.log('  First run: a staff account was created.');
+    console.log('  First run: an MDRRMO personnel account was created.');
     console.log(`  Username: ${config.staffUsername}`);
     console.log(`  Password: ${config.staffPassword}`);
-    console.log('  Staff sign in at /admin/login and land on the staff dispatch board.');
+    console.log('  MDRRMO personnel sign in at /admin/login and land on the personnel board.');
   }
   if (departmentHeadSeeded) {
     console.log('');

@@ -6,8 +6,8 @@
   <div class="container">
     <div class="page-head">
       <div>
-        <h1><%= staffView ? 'Staff dispatch board' : 'Dispatch board' %></h1>
-        <p>Review requests, assign response units, and track every dispatch from assignment to completion.</p>
+        <h1><%= staffView ? 'MDRRMO personnel board' : 'Dispatch board' %></h1>
+        <p><%= staffView ? 'Receive and validate incident reports, assist the responder agencies, and track every dispatch from assignment to completion.' : 'Review requests, assign response units, and track every dispatch from assignment to completion.' %></p>
       </div>
       <% if (!staffView) { %>
         <div class="page-head-actions">

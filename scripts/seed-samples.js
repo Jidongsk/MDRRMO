@@ -270,9 +270,9 @@ function adminResponseFor(status) {
 }
 
 function eventDetailFor(status) {
-  if (status === 'in_progress') return 'Request marked responding by MDRRMO staff.';
-  if (status === 'resolved') return 'Request marked resolved by MDRRMO staff.';
-  if (status === 'closed') return 'Request closed by MDRRMO staff.';
+  if (status === 'in_progress') return 'Request validated and marked responding by MDRRMO personnel.';
+  if (status === 'resolved') return 'Request marked resolved by MDRRMO personnel.';
+  if (status === 'closed') return 'Request closed by MDRRMO personnel.';
   return 'Assistance request submitted';
 }
 
@@ -395,7 +395,7 @@ function seed(samples) {
           result.lastInsertRowid,
           'updated',
           eventDetailFor(sample.status),
-          'MDRRMO staff',
+          'MDRRMO personnel',
           sample.updated_at
         );
       }

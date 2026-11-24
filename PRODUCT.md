@@ -10,13 +10,13 @@ web
 
 - **Primary:** residents of the municipality who are affected by or witnessing an emergency, often on a phone, under stress, and needing to request help quickly.
 - **MDRRMO super admin:** manages requests, response units, and user accounts across the whole portal.
-- **Staff dispatcher:** reviews incoming requests and assigns or advances response units on the dispatch board.
+- **MDRRMO personnel:** receives incident reports, validates them, assists the responder agencies, and assigns or advances response units on the dispatch board.
 - **Department head:** reads analytics and dispatch metrics without changing records.
 - **Agency responder:** signs in for BFP, PNP, or Marine/Coast Guard and accepts or declines incidents routed to their agency.
 
 ## Product Purpose
 
-A municipal disaster assistance portal. Residents report an emergency or hazard and receive a reference code they can use to track progress. MDRRMO staff triage those reports, dispatch response units, and record the outcome; agency responders receive the incidents relevant to their agency. Success means an affected resident can file a clear, actionable request quickly and see that help is moving.
+A municipal disaster assistance portal. Residents report an emergency or hazard and receive a reference code they can use to track progress. MDRRMO personnel receive those reports, validate them, dispatch response units, and record the outcome; agency responders receive the incidents relevant to their agency. Success means an affected resident can file a clear, actionable request quickly and see that help is moving.
 
 ## Positioning
 
@@ -26,7 +26,7 @@ It closes the loop a plain incident form leaves open: public no-account reportin
 
 - The service is organized around a fixed list of 34 named barangays; every report is tied to one.
 - Residents submit from phones, sometimes in the field, with an optional photo and optional GPS coordinates. Life-threatening emergencies are directed to 911 rather than the form.
-- MDRRMO operations use one portal login (`/admin/login`); role determines whether the account lands on the admin dashboard, staff dispatch board, department analytics, or agency incident inbox.
+- MDRRMO operations use one portal login (`/admin/login`); role determines whether the account lands on the admin dashboard, the personnel board, department analytics, or agency incident inbox.
 - Requests carry an urgency level and move through a status lifecycle; response units are tracked as available, deployed, or off duty, and dispatches as assigned, en route, on scene, completed, or cancelled.
 - Responders can also act from a per-dispatch link, separate from the signed-in agency inbox.
 
@@ -34,7 +34,7 @@ It closes the loop a plain incident form leaves open: public no-account reportin
 
 - Server-rendered Node.js + Express + EJS application backed by SQLite. No client framework; actions are form posts with CSRF protection.
 - Public capabilities: submit an assistance request (category, urgency, barangay, location, optional photo up to 5 MB, optional coordinates, contact details), receive a reference, track a request by reference, and a health endpoint.
-- Operational capabilities: super admin dashboard with filtering and pagination, request detail/update/delete, response-unit management, staff dispatch board, department read-only analytics, agency responder inbox with accept/decline, account management, and password change.
+- Operational capabilities: super admin dashboard with filtering and pagination, request detail/update/delete, response-unit management, MDRRMO personnel board, department read-only analytics, agency responder inbox with accept/decline, account management, and password change.
 - Roles are `admin`, `staff`, `department_head`, and `responder`; responder accounts are bound to BFP, PNP, or Marine/Coast Guard, each mapped to its categories.
 - Security and robustness already in place: Helmet CSP, session store in SQLite, bcrypt password hashing, rate limiting on submissions and responder actions, CSRF tokens, and upload cleanup on failure.
 - Explicitly undecided: formal hosting/deployment target, expected production scale beyond a single municipality, and any real service-level targets.

@@ -5,14 +5,14 @@
     <div class="page-head">
       <div>
         <h1>User accounts</h1>
-        <p>Create and manage access for dispatch staff, department heads, and agency responders.</p>
+        <p>Create and manage access for MDRRMO personnel, department heads, and agency responders.</p>
       </div>
     </div>
 
     <div class="panel" id="create-account">
       <div class="panel-head">
         <h2>Create an account</h2>
-        <p>Staff manage dispatches. Department heads get read-only analytics. Agency responders receive incident notifications for their category.</p>
+        <p>MDRRMO personnel receive incident reports, validate them, and assist the responder agencies. Department heads get read-only analytics. Agency responders receive incident notifications for their category.</p>
       </div>
 
       <form method="post" action="/admin/users">
@@ -83,7 +83,7 @@
 
       <% if (users.length === 0) { %>
         <div class="empty-state">
-          <h3>No staff, department-head, or responder accounts yet</h3>
+          <h3>No MDRRMO personnel, department-head, or responder accounts yet</h3>
           <p>Create an account above to give someone access to the portal.</p>
         </div>
       <% } else { %>

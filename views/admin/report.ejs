@@ -104,7 +104,7 @@
 
                   <dl class="meta-list meta-list-inline dispatch-meta">
                     <div><dt>Assigned</dt><dd><%= formatDate(dispatch.assigned_at) %></dd></div>
-                    <div><dt>Dispatched by</dt><dd><%= dispatch.assigned_by_username || 'Staff' %></dd></div>
+                    <div><dt>Dispatched by</dt><dd><%= dispatch.assigned_by_username || 'MDRRMO personnel' %></dd></div>
                     <div><dt>ETA</dt><dd><%= dispatch.eta_at ? formatDate(dispatch.eta_at) : 'Not set' %></dd></div>
                     <% if (dispatch.acknowledged_at) { %>
                       <div><dt>Accepted</dt><dd><%= formatDate(dispatch.acknowledged_at) %> · <%= dispatch.acknowledged_by %></dd></div>
@@ -275,7 +275,7 @@
             </div>
 
             <div class="field">
-              <label for="admin_note">Internal responder note <span class="optional">(staff only)</span></label>
+              <label for="admin_note">Internal responder note <span class="optional">(MDRRMO personnel only)</span></label>
               <textarea id="admin_note" name="admin_note" rows="4" maxlength="5000"
                 placeholder="Team assigned, access notes, resources dispatched, or other details for responders."><%= report.admin_note || '' %></textarea>
             </div>

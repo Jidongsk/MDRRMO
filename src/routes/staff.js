@@ -22,7 +22,7 @@ router.get('/', (req, res) => {
   const board = buildBoard(db, req.query, '/staff');
 
   return res.render('admin/dashboard', {
-    title: 'Staff dispatch board',
+    title: 'MDRRMO personnel board',
     liveBoard: true,
     liveRefreshSeconds: 15,
     ...board,
