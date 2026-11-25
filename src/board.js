@@ -12,7 +12,7 @@ const { buildDispatchMetrics } = require('./analytics');
 const ACTIVE_DISPATCH_SQL = ACTIVE_DISPATCH_VALUES.map((value) => `'${value}'`).join(', ');
 const PER_PAGE = 15;
 
-function buildBoard(db, query = {}, basePath = '/admin') {
+async function buildBoard(db, query = {}, basePath = '/admin') {
   const status = STATUS_VALUES.includes(query.status) ? query.status : '';
   const category = CATEGORY_VALUES.includes(query.category) ? query.category : '';
   const urgencyQuery = String(query.urgency || '');
@@ -61,7 +61,11 @@ function buildBoard(db, query = {}, basePath = '/admin') {
     )`);
   } else if (dispatchFilter === 'reassign') {
     clauses.push(`
-      d.id IS NULL AND r.status NOT IN ('resolved', 'closed')
+      r.status NOT IN ('resolved', 'closed')
+      AND NOT EXISTS (
+        SELECT 1 FROM dispatches active
+        WHERE active.report_id = r.id AND active.status IN (${ACTIVE_DISPATCH_SQL})
+      )
       AND (
         SELECT declined_at FROM dispatches latest
         WHERE latest.report_id = r.id
@@ -73,22 +77,22 @@ function buildBoard(db, query = {}, basePath = '/admin') {
   if (q) {
     const like = `%${q}%`;
     clauses.push(`(
-      r.reference LIKE ? OR r.subject LIKE ?
-      OR COALESCE(r.name, '') LIKE ? OR COALESCE(r.email, '') LIKE ?
-      OR COALESCE(r.phone, '') LIKE ? OR COALESCE(r.barangay, '') LIKE ?
-      OR COALESCE(r.location, '') LIKE ?
+      r.reference ILIKE ? OR r.subject ILIKE ?
+      OR COALESCE(r.name, '') ILIKE ? OR COALESCE(r.email, '') ILIKE ?
+      OR COALESCE(r.phone, '') ILIKE ? OR COALESCE(r.barangay, '') ILIKE ?
+      OR COALESCE(r.location, '') ILIKE ?
     )`);
     params.push(like, like, like, like, like, like, like);
   }
 
   const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
   const fromSql = 'FROM reports r';
-  const { count: total } = db.prepare(`SELECT COUNT(*) AS count ${fromSql} ${where}`).get(...params);
+  const { count: total } = await db.prepare(`SELECT COUNT(*) AS count ${fromSql} ${where}`).get(...params);
   const totalPages = Math.max(1, Math.ceil(total / PER_PAGE));
   const page = Math.min(Math.max(Number.parseInt(query.page, 10) || 1, 1), totalPages);
   const offset = (page - 1) * PER_PAGE;
 
-  const reports = db.prepare(`
+  const reports = await db.prepare(`
     SELECT r.id, r.reference, r.name, r.phone, r.email, r.barangay, r.location,
            r.latitude, r.longitude,
            r.category, r.urgency, r.people_affected, r.subject, r.status,
@@ -135,7 +139,7 @@ function buildBoard(db, query = {}, basePath = '/admin') {
     LIMIT ? OFFSET ?
   `).all(...params, PER_PAGE, offset);
 
-  const statRows = db.prepare('SELECT status, COUNT(*) AS count FROM reports GROUP BY status').all();
+  const statRows = await db.prepare('SELECT status, COUNT(*) AS count FROM reports GROUP BY status').all();
   const stats = {
     total: 0,
     new: 0,
@@ -148,33 +152,33 @@ function buildBoard(db, query = {}, basePath = '/admin') {
     stats[row.status] = row.count;
     stats.total += row.count;
   }
-  stats.urgent = db.prepare(
+  stats.urgent = (await db.prepare(
     "SELECT COUNT(*) AS count FROM reports WHERE urgency IN ('high', 'critical')"
-  ).get().count;
-  stats.unassigned = db.prepare(`
+  ).get()).count;
+  stats.unassigned = (await db.prepare(`
     SELECT COUNT(*) AS count FROM reports r
     WHERE r.status NOT IN ('resolved', 'closed')
       AND NOT EXISTS (
         SELECT 1 FROM dispatches d
         WHERE d.report_id = r.id AND d.status IN (${ACTIVE_DISPATCH_SQL})
       )
-  `).get().count;
-  stats.activeDispatches = db.prepare(
+  `).get()).count;
+  stats.activeDispatches = (await db.prepare(
     `SELECT COUNT(*) AS count FROM dispatches WHERE status IN (${ACTIVE_DISPATCH_SQL})`
-  ).get().count;
-  stats.availableUnits = db.prepare(
+  ).get()).count;
+  stats.availableUnits = (await db.prepare(
     "SELECT COUNT(*) AS count FROM response_units WHERE status = 'available'"
-  ).get().count;
-  stats.totalUnits = db.prepare('SELECT COUNT(*) AS count FROM response_units').get().count;
+  ).get()).count;
+  stats.totalUnits = (await db.prepare('SELECT COUNT(*) AS count FROM response_units').get()).count;
 
   const capacityByKind = new Map(
-    db.prepare(`
+    (await db.prepare(`
       SELECT kind,
              SUM(CASE WHEN status = 'available' THEN 1 ELSE 0 END) AS available,
              COUNT(*) AS total
       FROM response_units
       GROUP BY kind
-    `).all().map((row) => [row.kind, row])
+    `).all()).map((row) => [row.kind, row])
   );
   const unitCapacity = UNIT_KINDS
     .map((kind) => ({
@@ -184,8 +188,8 @@ function buildBoard(db, query = {}, basePath = '/admin') {
     }))
     .filter((kind) => kind.total > 0);
 
-  const activeDispatches = listActiveDispatches(db);
-  const dispatchMetrics = buildDispatchMetrics(db);
+  const activeDispatches = await listActiveDispatches(db);
+  const dispatchMetrics = await buildDispatchMetrics(db);
 
   const pageUrl = (targetPage) => {
     const search = new URLSearchParams();
@@ -205,7 +209,7 @@ function buildBoard(db, query = {}, basePath = '/admin') {
     stats,
     filters: { status, category, urgency, barangay, dispatch: dispatchFilter, q },
     activeDispatches,
-    availableResponders: availableUnits(db),
+    availableResponders: await availableUnits(db),
     unitCapacity,
     dispatchMetrics,
     page,

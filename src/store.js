@@ -1,28 +1,15 @@
 const { Store } = require('express-session');
 
-class SQLiteStore extends Store {
+class PostgresStore extends Store {
   constructor(db, options = {}) {
     super();
     this.db = db;
     this.ttlMs = options.ttlMs || 8 * 60 * 60 * 1000;
 
-    this.getStmt = db.prepare('SELECT data, expires_at FROM sessions WHERE sid = ?');
-    this.setStmt = db.prepare(`
-      INSERT INTO sessions (sid, data, expires_at) VALUES (?, ?, ?)
-      ON CONFLICT (sid) DO UPDATE SET data = excluded.data, expires_at = excluded.expires_at
-    `);
-    this.touchStmt = db.prepare('UPDATE sessions SET expires_at = ? WHERE sid = ?');
-    this.destroyStmt = db.prepare('DELETE FROM sessions WHERE sid = ?');
-    this.cleanupStmt = db.prepare('DELETE FROM sessions WHERE expires_at <= ?');
-
-    this.cleanupStmt.run(Date.now());
-    this.timer = setInterval(() => {
-      try {
-        this.cleanupStmt.run(Date.now());
-      } catch (error) {
-        console.error('Session cleanup failed:', error.message);
-      }
-    }, 15 * 60 * 1000);
+    const cleanup = () => this.db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(Date.now())
+      .catch((error) => console.error('Session cleanup failed:', error.message));
+    cleanup();
+    this.timer = setInterval(cleanup, 15 * 60 * 1000);
     this.timer.unref();
   }
 
@@ -34,12 +21,12 @@ class SQLiteStore extends Store {
     return Date.now() + this.ttlMs;
   }
 
-  get(sid, callback) {
+  async get(sid, callback) {
     try {
-      const row = this.getStmt.get(sid);
+      const row = await this.db.prepare('SELECT data, expires_at FROM sessions WHERE sid = ?').get(sid);
       if (!row) return callback(null, null);
       if (row.expires_at <= Date.now()) {
-        this.destroyStmt.run(sid);
+        await this.db.prepare('DELETE FROM sessions WHERE sid = ?').run(sid);
         return callback(null, null);
       }
       return callback(null, JSON.parse(row.data));
@@ -48,27 +35,31 @@ class SQLiteStore extends Store {
     }
   }
 
-  set(sid, sessionData, callback) {
+  async set(sid, sessionData, callback) {
     try {
-      this.setStmt.run(sid, JSON.stringify(sessionData), this.expiryFor(sessionData));
+      await this.db.prepare(`
+        INSERT INTO sessions (sid, data, expires_at) VALUES (?, ?, ?)
+        ON CONFLICT (sid) DO UPDATE SET data = EXCLUDED.data, expires_at = EXCLUDED.expires_at
+      `).run(sid, JSON.stringify(sessionData), this.expiryFor(sessionData));
       return callback(null);
     } catch (error) {
       return callback(error);
     }
   }
 
-  touch(sid, sessionData, callback) {
+  async touch(sid, sessionData, callback) {
     try {
-      this.touchStmt.run(this.expiryFor(sessionData), sid);
+      await this.db.prepare('UPDATE sessions SET expires_at = ? WHERE sid = ?')
+        .run(this.expiryFor(sessionData), sid);
       return callback(null);
     } catch (error) {
       return callback(error);
     }
   }
 
-  destroy(sid, callback) {
+  async destroy(sid, callback) {
     try {
-      this.destroyStmt.run(sid);
+      await this.db.prepare('DELETE FROM sessions WHERE sid = ?').run(sid);
       return callback(null);
     } catch (error) {
       return callback(error);
@@ -80,4 +71,4 @@ class SQLiteStore extends Store {
   }
 }
 
-module.exports = SQLiteStore;
+module.exports = PostgresStore;

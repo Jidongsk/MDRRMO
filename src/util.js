@@ -1,9 +1,9 @@
 const crypto = require('crypto');
 
-function generateReference(db) {
+async function generateReference(db) {
   for (let attempt = 0; attempt < 10; attempt += 1) {
     const reference = `MDR-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
-    const existing = db.prepare('SELECT 1 AS found FROM reports WHERE reference = ?').get(reference);
+    const existing = await db.prepare('SELECT 1 AS found FROM reports WHERE reference = ?').get(reference);
     if (!existing) return reference;
   }
   return `MDR-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;

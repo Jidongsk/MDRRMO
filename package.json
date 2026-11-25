@@ -6,10 +6,12 @@
   "description": "MDRRMO disaster assistance request portal with an admin dashboard.",
   "main": "src/server.js",
   "scripts": {
-    "start": "node --disable-warning=ExperimentalWarning src/server.js",
-    "dev": "node --watch --disable-warning=ExperimentalWarning src/server.js",
-    "reset-admin": "node --disable-warning=ExperimentalWarning scripts/reset-admin.js",
-    "seed-samples": "node --disable-warning=ExperimentalWarning scripts/seed-samples.js"
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test",
+    "migrate": "node scripts/migrate-from-sqlite.js",
+    "reset-admin": "node scripts/reset-admin.js",
+    "seed-samples": "node scripts/seed-samples.js"
   },
   "engines": {
     "node": ">=24.0.0"
@@ -22,6 +24,23 @@
     "express-rate-limit": "^7.5.0",
     "express-session": "^1.18.1",
     "helmet": "^8.0.0",
-    "multer": "^2.5.0"
-  }
+    "multer": "^2.5.0",
+    "pg": "^8.23.1"
+  },
+  "directories": {
+    "test": "test"
+  },
+  "devDependencies": {},
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Jidongsk/dispatch-system.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Jidongsk/dispatch-system/issues"
+  },
+  "homepage": "https://github.com/Jidongsk/dispatch-system#readme"
 }

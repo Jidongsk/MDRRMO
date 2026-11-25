@@ -13,20 +13,20 @@ function categoryPlaceholders(categories) {
   return categories.map(() => '?').join(', ');
 }
 
-function countResponderUnread(db, { agency, seenAt }) {
+async function countResponderUnread(db, { agency, seenAt }) {
   const categories = categoriesForAgency(agency);
   if (categories.length === 0) return 0;
 
-  return db.prepare(`
+  return (await db.prepare(`
     SELECT COUNT(*) AS count
     FROM reports
     WHERE category IN (${categoryPlaceholders(categories)})
       AND status IN ('new', 'in_progress')
       AND created_at > ?
-  `).get(...categories, seenAt || '').count;
+  `).get(...categories, seenAt || '')).count;
 }
 
-function buildResponderInbox(db, { agency, seenAt, query = {} }) {
+async function buildResponderInbox(db, { agency, seenAt, query = {} }) {
   const categories = categoriesForAgency(agency);
   const empty = {
     reports: [],
@@ -56,12 +56,12 @@ function buildResponderInbox(db, { agency, seenAt, query = {} }) {
   }
 
   const where = `WHERE ${clauses.join(' AND ')}`;
-  const total = db.prepare(`SELECT COUNT(*) AS count FROM reports r ${where}`).get(...params).count;
+  const total = (await db.prepare(`SELECT COUNT(*) AS count FROM reports r ${where}`).get(...params)).count;
   const totalPages = Math.max(1, Math.ceil(total / PER_PAGE));
   const page = Math.min(Math.max(Number.parseInt(query.page, 10) || 1, 1), totalPages);
   const offset = (page - 1) * PER_PAGE;
 
-  const reports = db.prepare(`
+  const reports = (await db.prepare(`
     SELECT r.id, r.reference, r.name, r.phone, r.barangay, r.location,
            r.latitude, r.longitude, r.category, r.urgency, r.people_affected,
            r.subject, r.status, r.agency_response_status, r.created_at, r.updated_at,
@@ -94,13 +94,13 @@ function buildResponderInbox(db, { agency, seenAt, query = {} }) {
       r.created_at DESC,
       r.id DESC
     LIMIT ? OFFSET ?
-  `).all(...params, PER_PAGE, offset).map((report) => ({
+  `).all(...params, PER_PAGE, offset)).map((report) => ({
     ...report,
     isNew: report.created_at > (seenAt || ''),
   }));
 
   const statusFilter = status || (showAll ? 'all' : 'open');
-  const openStats = db.prepare(`
+  const openStats = await db.prepare(`
     SELECT
       COUNT(*) AS open,
       SUM(CASE WHEN urgency IN ('high', 'critical') THEN 1 ELSE 0 END) AS urgent
@@ -108,13 +108,13 @@ function buildResponderInbox(db, { agency, seenAt, query = {} }) {
     WHERE category IN (${categoryPlaceholders(categories)})
       AND status IN ('new', 'in_progress')
   `).get(...categories);
-  const activeDispatches = db.prepare(`
+  const activeDispatches = (await db.prepare(`
     SELECT COUNT(*) AS count
     FROM dispatches d
     JOIN reports r ON r.id = d.report_id
     WHERE r.category IN (${categoryPlaceholders(categories)})
       AND d.status IN (${ACTIVE_DISPATCH_SQL})
-  `).get(...categories).count;
+  `).get(...categories)).count;
 
   const pageUrl = (targetPage) => {
     const search = new URLSearchParams();
@@ -127,12 +127,12 @@ function buildResponderInbox(db, { agency, seenAt, query = {} }) {
   return {
     reports,
     stats: {
-      total: db.prepare(
+      total: (await db.prepare(
         `SELECT COUNT(*) AS count FROM reports WHERE category IN (${categoryPlaceholders(categories)})`
-      ).get(...categories).count,
+      ).get(...categories)).count,
       open: openStats.open,
       urgent: openStats.urgent || 0,
-      unread: countResponderUnread(db, { agency, seenAt }),
+      unread: await countResponderUnread(db, { agency, seenAt }),
       activeDispatches,
     },
     filters: { status: statusFilter },
@@ -146,16 +146,16 @@ function buildResponderInbox(db, { agency, seenAt, query = {} }) {
   };
 }
 
-function loadResponderReport(db, { agency, id }) {
+async function loadResponderReport(db, { agency, id }) {
   const categories = categoriesForAgency(agency);
   if (categories.length === 0) return null;
 
-  const report = db.prepare('SELECT * FROM reports WHERE id = ?').get(id);
+  const report = await db.prepare('SELECT * FROM reports WHERE id = ?').get(id);
   if (!report || !categories.includes(report.category)) return null;
 
   return {
     report,
-    latestDispatch: latestDispatchFor(db, report.id),
+    latestDispatch: await latestDispatchFor(db, report.id),
   };
 }
 
@@ -167,8 +167,8 @@ function saveAgencyResponse(db, { reportId, agency, action, reason, username }) 
   const categories = categoriesForAgency(agency);
   if (categories.length === 0) throw new Error('Incident not found.');
 
-  return withTransaction(db, () => {
-    const report = db.prepare(
+  return withTransaction(async (tx) => {
+    const report = await tx.prepare(
       'SELECT id, category, status, agency_response_status FROM reports WHERE id = ?'
     ).get(reportId);
 
@@ -184,7 +184,7 @@ function saveAgencyResponse(db, { reportId, agency, action, reason, username }) 
 
     const now = new Date().toISOString();
     const declineReason = action === 'declined' ? String(reason || '').trim().slice(0, 500) || null : null;
-    const result = db.prepare(`
+    const result = await tx.prepare(`
       UPDATE reports
       SET agency_response_status = ?, agency_responded_by = ?, agency_responded_at = ?,
           agency_decline_reason = ?, updated_at = ?
@@ -200,7 +200,7 @@ function saveAgencyResponse(db, { reportId, agency, action, reason, username }) 
       ? `${agencyLabel} accepted the incident.`
       : `${agencyLabel} declined the incident.${declineReason ? ` Reason: ${declineReason}` : ''}`;
 
-    db.prepare(`
+    await tx.prepare(`
       INSERT INTO report_events (report_id, action, detail, actor, created_at)
       VALUES (?, ?, ?, ?, ?)
     `).run(
@@ -215,8 +215,8 @@ function saveAgencyResponse(db, { reportId, agency, action, reason, username }) 
   });
 }
 
-function markResponderSeen(db, adminId) {
-  db.prepare('UPDATE admins SET responder_seen_at = ? WHERE id = ?')
+async function markResponderSeen(db, adminId) {
+  await db.prepare('UPDATE admins SET responder_seen_at = ? WHERE id = ?')
     .run(new Date().toISOString(), adminId);
 }
 

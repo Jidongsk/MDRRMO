@@ -9,6 +9,7 @@ const {
   agencyForCategory,
   responderAgencyShortLabel,
 } = require('./constants');
+const { withTransaction } = require('./db');
 
 const ACTIVE_SQL = ACTIVE_DISPATCH_VALUES.map((value) => `'${value}'`).join(', ');
 
@@ -29,7 +30,7 @@ function activeDispatchFor(db, reportId) {
   `).get(reportId);
 }
 
-function activeDispatchesFor(db, reportId) {
+async function activeDispatchesFor(db, reportId) {
   return db.prepare(`
     SELECT d.*, u.name AS unit_name, u.kind AS unit_kind, u.agency AS unit_agency, u.contact AS unit_contact,
            a.username AS assigned_by_username
@@ -72,7 +73,7 @@ function dispatchByToken(db, token) {
   `).get(token);
 }
 
-function listActiveDispatches(db) {
+async function listActiveDispatches(db) {
   return db.prepare(`
     SELECT d.id AS dispatch_id, d.status AS dispatch_status, d.assigned_at, d.eta_at,
            d.acknowledged_at, d.acknowledged_by,
@@ -90,7 +91,7 @@ function listActiveDispatches(db) {
   `).all();
 }
 
-function availableUnits(db, { category = '' } = {}) {
+async function availableUnits(db, { category = '' } = {}) {
   const agency = category ? agencyForCategory(category) : null;
   const where = agency
     ? "status = 'available' AND agency = ?"
@@ -110,34 +111,22 @@ function nextDispatchStatuses(status) {
   return DISPATCH_TRANSITIONS[status] || [];
 }
 
-function withTransaction(db, work) {
-  db.exec('BEGIN');
-  try {
-    const result = work();
-    db.exec('COMMIT');
-    return result;
-  } catch (error) {
-    db.exec('ROLLBACK');
-    throw error;
-  }
-}
-
-function addEvent(db, reportId, action, detail, actor, now) {
-  db.prepare(`
+async function addEvent(db, reportId, action, detail, actor, now) {
+  await db.prepare(`
     INSERT INTO report_events (report_id, action, detail, actor, created_at)
     VALUES (?, ?, ?, ?, ?)
   `).run(reportId, action, detail, actor, now);
 }
 
 function createDispatch(db, { reportId, unitId, adminId, username, etaMinutes, notes }) {
-  return withTransaction(db, () => {
-    const report = db.prepare('SELECT id, status, category FROM reports WHERE id = ?').get(reportId);
+  return withTransaction(async (tx) => {
+    const report = await tx.prepare('SELECT id, status, category FROM reports WHERE id = ?').get(reportId);
     if (!report) throw new Error('Request not found.');
     if (report.status === 'resolved' || report.status === 'closed') {
       throw new Error('This request is already closed. Reopen it before dispatching.');
     }
 
-    const unit = db.prepare(
+    const unit = await tx.prepare(
       'SELECT id, name, kind, status, agency FROM response_units WHERE id = ?'
     ).get(unitId);
     if (!unit) throw new Error('Response unit not found.');
@@ -160,24 +149,25 @@ function createDispatch(db, { reportId, unitId, adminId, username, etaMinutes, n
     const now = new Date().toISOString();
     const etaAt = new Date(Date.now() + etaMinutes * 60000).toISOString();
 
-    const result = db.prepare(`
+    const result = await tx.prepare(`
       INSERT INTO dispatches (
         report_id, unit_id, assigned_by, status, responder_token, eta_at, notes,
         assigned_at, created_at, updated_at
       )
       VALUES (?, ?, ?, 'assigned', ?, ?, ?, ?, ?, ?)
+      RETURNING id
     `).run(reportId, unit.id, adminId, newResponderToken(), etaAt, notes || null, now, now, now);
 
-    db.prepare('UPDATE response_units SET status = ?, updated_at = ? WHERE id = ?')
+    await tx.prepare('UPDATE response_units SET status = ?, updated_at = ? WHERE id = ?')
       .run('deployed', now, unit.id);
 
     if (report.status === 'new') {
-      db.prepare('UPDATE reports SET status = ?, updated_at = ? WHERE id = ?')
+      await tx.prepare('UPDATE reports SET status = ?, updated_at = ? WHERE id = ?')
         .run('in_progress', now, reportId);
     }
 
-    addEvent(
-      db,
+    await addEvent(
+      tx,
       reportId,
       'dispatched',
       `${unit.name} (${unitKindLabel(unit.kind)}) assigned. ETA ${etaMinutes} minute${etaMinutes === 1 ? '' : 's'}.`,
@@ -185,7 +175,7 @@ function createDispatch(db, { reportId, unitId, adminId, username, etaMinutes, n
       now
     );
 
-    return result.lastInsertRowid;
+    return result.rows[0].id;
   });
 }
 
@@ -200,8 +190,8 @@ function advanceDispatch(db, {
   declined = false,
   responder = false,
 }) {
-  return withTransaction(db, () => {
-    const dispatch = db.prepare(`
+  return withTransaction(async (tx) => {
+    const dispatch = await tx.prepare(`
       SELECT d.*, u.name AS unit_name
       FROM dispatches d
       JOIN response_units u ON u.id = d.unit_id
@@ -252,15 +242,15 @@ function advanceDispatch(db, {
     }
 
     params.push(dispatch.id);
-    db.prepare(`UPDATE dispatches SET ${updates.join(', ')} WHERE id = ?`).run(...params);
+    await tx.prepare(`UPDATE dispatches SET ${updates.join(', ')} WHERE id = ?`).run(...params);
 
     if (nextStatus === 'completed' || nextStatus === 'cancelled') {
-      db.prepare("UPDATE response_units SET status = 'available', updated_at = ? WHERE id = ? AND status = 'deployed'")
+      await tx.prepare("UPDATE response_units SET status = 'available', updated_at = ? WHERE id = ? AND status = 'deployed'")
         .run(now, dispatch.unit_id);
     }
 
-    const report = db.prepare('SELECT id, status FROM reports WHERE id = ?').get(reportId);
-    const { count: remainingActive } = db.prepare(`
+    const report = await tx.prepare('SELECT id, status FROM reports WHERE id = ?').get(reportId);
+    const { count: remainingActive } = await tx.prepare(`
       SELECT COUNT(*) AS count FROM dispatches
       WHERE report_id = ? AND status IN (${ACTIVE_SQL})
     `).get(reportId);
@@ -277,7 +267,7 @@ function advanceDispatch(db, {
     }
 
     if (reportStatus) {
-      db.prepare('UPDATE reports SET status = ?, updated_at = ? WHERE id = ?')
+      await tx.prepare('UPDATE reports SET status = ?, updated_at = ? WHERE id = ?')
         .run(reportStatus, now, reportId);
     }
 
@@ -294,15 +284,15 @@ function advanceDispatch(db, {
 
     const action = declined ? 'dispatch_declined' : `dispatch_${nextStatus}`;
     const actor = responder ? `Responder (${dispatch.unit_name})` : username;
-    addEvent(db, reportId, action, details[nextStatus], actor, now);
+    await addEvent(tx, reportId, action, details[nextStatus], actor, now);
 
     return nextStatus;
   });
 }
 
 function acknowledgeDispatch(db, { token, responderName, responderLabel }) {
-  return withTransaction(db, () => {
-    const dispatch = dispatchByToken(db, token);
+  return withTransaction(async (tx) => {
+    const dispatch = await dispatchByToken(tx, token);
     if (!dispatch) throw new Error('This responder link is not valid.');
 
     if (!ACTIVE_DISPATCH_VALUES.includes(dispatch.status)) {
@@ -314,14 +304,14 @@ function acknowledgeDispatch(db, { token, responderName, responderLabel }) {
     }
 
     const now = new Date().toISOString();
-    db.prepare(`
+    await tx.prepare(`
       UPDATE dispatches
       SET acknowledged_at = ?, acknowledged_by = ?, updated_at = ?
       WHERE id = ?
     `).run(now, responderName, now, dispatch.id);
 
-    addEvent(
-      db,
+    await addEvent(
+      tx,
       dispatch.report_id,
       'dispatch_acknowledged',
       `${dispatch.unit_name} accepted the dispatch.`,

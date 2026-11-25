@@ -1,5 +1,5 @@
-const express = require('express');
 const { db } = require('../db');
+const { createRouter } = require('../router');
 const {
   BARANGAYS,
   CATEGORIES,
@@ -16,10 +16,10 @@ const { buildBoard } = require('../board');
 const { buildReportView, parseId } = require('../reportData');
 const { handleDispatch, handleDispatchStatus } = require('../reportDispatch');
 
-const router = express.Router();
+const router = createRouter();
 
-router.get('/', (req, res) => {
-  const board = buildBoard(db, req.query, '/staff');
+router.get('/', async (req, res) => {
+  const board = await buildBoard(db, req.query, '/staff');
 
   return res.render('admin/dashboard', {
     title: 'MDRRMO personnel board',
@@ -35,11 +35,11 @@ router.get('/', (req, res) => {
   });
 });
 
-router.get('/reports/:id', (req, res, next) => {
+router.get('/reports/:id', async (req, res, next) => {
   const id = parseId(req.params.id);
   if (!id) return next();
 
-  const view = buildReportView(db, id);
+  const view = await buildReportView(db, id);
   if (!view) return next();
 
   return res.render('admin/report', {

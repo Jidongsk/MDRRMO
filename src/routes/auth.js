@@ -1,10 +1,10 @@
-const express = require('express');
 const bcrypt = require('bcryptjs');
 const rateLimit = require('express-rate-limit');
 const { db } = require('../db');
+const { createRouter } = require('../router');
 const { isSafeRedirect, homeForRole } = require('../middleware/auth');
 
-const router = express.Router();
+const router = createRouter();
 
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -34,11 +34,11 @@ router.get('/login', (req, res) => {
   });
 });
 
-router.post('/login', loginLimiter, (req, res, next) => {
+router.post('/login', loginLimiter, async (req, res, next) => {
   const username = String(req.body.username || '').trim();
   const password = String(req.body.password || '');
 
-  const admin = db.prepare('SELECT * FROM admins WHERE username = ? COLLATE NOCASE').get(username);
+  const admin = await db.prepare('SELECT * FROM admins WHERE lower(username) = lower(?)').get(username);
   const passwordMatches = bcrypt.compareSync(password, admin ? admin.password_hash : DUMMY_HASH);
 
   if (!admin || !passwordMatches) {
@@ -54,6 +54,9 @@ router.post('/login', loginLimiter, (req, res, next) => {
     ? req.session.returnTo
     : homePath;
 
+  await db.prepare('UPDATE admins SET last_login_at = ? WHERE id = ?')
+    .run(new Date().toISOString(), admin.id);
+
   return req.session.regenerate((regenerateError) => {
     if (regenerateError) return next(regenerateError);
 
@@ -61,9 +64,6 @@ router.post('/login', loginLimiter, (req, res, next) => {
     req.session.adminUsername = admin.username;
     req.session.adminRole = admin.role;
     req.session.flash = { type: 'success', message: `Welcome back, ${admin.username}.` };
-
-    db.prepare('UPDATE admins SET last_login_at = ? WHERE id = ?')
-      .run(new Date().toISOString(), admin.id);
 
     return req.session.save((saveError) => {
       if (saveError) return next(saveError);

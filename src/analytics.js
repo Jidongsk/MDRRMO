@@ -4,20 +4,26 @@ function chartCeiling(value) {
   return Math.max(4, Math.ceil(value / 4) * 4);
 }
 
-function buildAnalytics(db) {
-  const statRows = db.prepare('SELECT status, COUNT(*) AS count FROM reports GROUP BY status').all();
+// Timestamps are stored as ISO-8601 text; the cast is what makes the
+// arithmetic work in Postgres.
+function minutesBetween(later, earlier) {
+  return `(EXTRACT(EPOCH FROM (${later}::timestamptz - ${earlier}::timestamptz)) / 60)`;
+}
+
+async function buildAnalytics(db) {
+  const statRows = await db.prepare('SELECT status, COUNT(*) AS count FROM reports GROUP BY status').all();
   const statusCounts = new Map(statRows.map((row) => [row.status, row.count]));
   const total = statRows.reduce((sum, row) => sum + row.count, 0);
 
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
   const dayCounts = new Map(
-    db.prepare(`
+    (await db.prepare(`
       SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS count
       FROM reports
       WHERE created_at >= ?
       GROUP BY day
-    `).all(new Date(today.getTime() - 13 * 86400000).toISOString())
+    `).all(new Date(today.getTime() - 13 * 86400000).toISOString()))
       .map((row) => [row.day, row.count])
   );
 
@@ -40,8 +46,7 @@ function buildAnalytics(db) {
   const trendMax = chartCeiling(Math.max(...days.map((day) => day.count), 1));
 
   const categoryCounts = new Map(
-    db.prepare('SELECT category, COUNT(*) AS count FROM reports GROUP BY category')
-      .all()
+    (await db.prepare('SELECT category, COUNT(*) AS count FROM reports GROUP BY category').all())
       .map((row) => [row.category, row.count])
   );
   const categories = CATEGORIES
@@ -63,8 +68,7 @@ function buildAnalytics(db) {
     .filter((status) => status.count > 0);
 
   const urgencyCounts = new Map(
-    db.prepare('SELECT urgency, COUNT(*) AS count FROM reports GROUP BY urgency')
-      .all()
+    (await db.prepare('SELECT urgency, COUNT(*) AS count FROM reports GROUP BY urgency').all())
       .map((row) => [row.urgency, row.count])
   );
   const urgencies = URGENCIES
@@ -75,7 +79,7 @@ function buildAnalytics(db) {
     }))
     .filter((urgency) => urgency.count > 0);
 
-  const barangayRows = db.prepare(`
+  const barangayRows = await db.prepare(`
     SELECT barangay, COUNT(*) AS count
     FROM reports
     GROUP BY barangay
@@ -89,12 +93,12 @@ function buildAnalytics(db) {
   }));
   const barangayMax = Math.max(...barangays.map((row) => row.count), 1);
 
-  const openUrgent = db.prepare(`
+  const openUrgent = (await db.prepare(`
     SELECT COUNT(*) AS count
     FROM reports
     WHERE urgency IN ('high', 'critical')
       AND status NOT IN ('resolved', 'closed')
-  `).get().count;
+  `).get()).count;
 
   return {
     days,
@@ -111,27 +115,23 @@ function buildAnalytics(db) {
   };
 }
 
-function buildDispatchMetrics(db) {
-  const totals = db.prepare(`
+async function buildDispatchMetrics(db) {
+  const assignmentMinutes = minutesBetween('d.assigned_at', 'r.created_at');
+  const arrivalMinutes = minutesBetween('d.arrived_at', 'd.assigned_at');
+  const completionMinutes = minutesBetween('d.completed_at', 'd.assigned_at');
+
+  const totals = await db.prepare(`
     SELECT
       COUNT(*) AS completed,
-      AVG((julianday(d.assigned_at) - julianday(r.created_at)) * 1440) AS avg_assignment_minutes,
-      AVG(
-        CASE WHEN d.arrived_at IS NOT NULL
-          THEN (julianday(d.arrived_at) - julianday(d.assigned_at)) * 1440
-        END
-      ) AS avg_arrival_minutes,
-      AVG(
-        CASE WHEN d.completed_at IS NOT NULL
-          THEN (julianday(d.completed_at) - julianday(d.assigned_at)) * 1440
-        END
-      ) AS avg_completion_minutes
+      AVG(${assignmentMinutes}) AS avg_assignment_minutes,
+      AVG(CASE WHEN d.arrived_at IS NOT NULL THEN ${arrivalMinutes} END) AS avg_arrival_minutes,
+      AVG(CASE WHEN d.completed_at IS NOT NULL THEN ${completionMinutes} END) AS avg_completion_minutes
     FROM dispatches d
     JOIN reports r ON r.id = d.report_id
     WHERE d.status = 'completed'
   `).get();
 
-  const buckets = db.prepare(`
+  const buckets = await db.prepare(`
     SELECT
       SUM(CASE WHEN minutes < 15 THEN 1 ELSE 0 END) AS under_15,
       SUM(CASE WHEN minutes >= 15 AND minutes < 30 THEN 1 ELSE 0 END) AS under_30,
@@ -139,10 +139,10 @@ function buildDispatchMetrics(db) {
       SUM(CASE WHEN minutes >= 60 THEN 1 ELSE 0 END) AS over_60,
       COUNT(*) AS arrived
     FROM (
-      SELECT (julianday(arrived_at) - julianday(assigned_at)) * 1440 AS minutes
+      SELECT ${minutesBetween('arrived_at', 'assigned_at')} AS minutes
       FROM dispatches
       WHERE arrived_at IS NOT NULL AND assigned_at IS NOT NULL
-    )
+    ) arrivals
   `).get();
 
   return {
@@ -157,4 +157,4 @@ function buildDispatchMetrics(db) {
   };
 }
 
-module.exports = { buildAnalytics, buildDispatchMetrics };
+module.exports = { buildAnalytics, buildDispatchMetrics, minutesBetween };

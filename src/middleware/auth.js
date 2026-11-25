@@ -19,26 +19,30 @@ function isSafeRedirect(target) {
 }
 
 function requireRole(role) {
-  return (req, res, next) => {
-    if (req.session && req.session.adminId && req.session.adminRole === role) {
-      const account = db.prepare('SELECT role, agency FROM admins WHERE id = ?').get(req.session.adminId);
-      if (account && account.role === req.session.adminRole) {
-        req.account = account;
-        return next();
+  return async (req, res, next) => {
+    try {
+      if (req.session && req.session.adminId && req.session.adminRole === role) {
+        const account = await db.prepare('SELECT role, agency FROM admins WHERE id = ?').get(req.session.adminId);
+        if (account && account.role === req.session.adminRole) {
+          req.account = account;
+          return next();
+        }
+        return req.session.destroy(() => res.redirect('/admin/login'));
       }
-      return req.session.destroy(() => res.redirect('/admin/login'));
-    }
 
-    if (req.session && req.session.adminId) {
-      if (!req.session.adminRole) return res.redirect('/admin/login');
-      return res.redirect(homeForRole(req.session.adminRole));
-    }
+      if (req.session && req.session.adminId) {
+        if (!req.session.adminRole) return res.redirect('/admin/login');
+        return res.redirect(homeForRole(req.session.adminRole));
+      }
 
-    if (req.method === 'GET' && isSafeRedirect(req.originalUrl)) {
-      req.session.returnTo = req.originalUrl;
-    }
+      if (req.method === 'GET' && isSafeRedirect(req.originalUrl)) {
+        req.session.returnTo = req.originalUrl;
+      }
 
-    return res.redirect('/admin/login');
+      return res.redirect('/admin/login');
+    } catch (error) {
+      return next(error);
+    }
   };
 }
 

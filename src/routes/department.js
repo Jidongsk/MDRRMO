@@ -1,12 +1,12 @@
-const express = require('express');
 const { db } = require('../db');
+const { createRouter } = require('../router');
 const { buildAnalytics, buildDispatchMetrics } = require('../analytics');
 
-const router = express.Router();
+const router = createRouter();
 
-router.get('/', (req, res) => {
-  const analytics = buildAnalytics(db);
-  const dispatchMetrics = buildDispatchMetrics(db);
+router.get('/', async (req, res) => {
+  const analytics = await buildAnalytics(db);
+  const dispatchMetrics = await buildDispatchMetrics(db);
   const statusCounts = new Map(analytics.statuses.map((status) => [status.value, status.count]));
 
   return res.render('department/analytics', {

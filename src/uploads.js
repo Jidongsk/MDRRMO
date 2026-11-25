@@ -1,10 +1,7 @@
 const crypto = require('crypto');
-const fs = require('fs');
-const path = require('path');
 const multer = require('multer');
 const config = require('./config');
 
-const uploadDir = config.uploadsDir;
 const MIME_EXTENSIONS = {
   'image/jpeg': '.jpg',
   'image/png': '.png',
@@ -12,19 +9,11 @@ const MIME_EXTENSIONS = {
   'image/gif': '.gif',
 };
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
-
-fs.mkdirSync(uploadDir, { recursive: true });
-
-const storage = multer.diskStorage({
-  destination: (req, file, callback) => callback(null, uploadDir),
-  filename: (req, file, callback) => {
-    const extension = MIME_EXTENSIONS[file.mimetype] || '';
-    callback(null, `${crypto.randomBytes(16).toString('hex')}${extension}`);
-  },
-});
+const PUBLIC_PREFIX = `${config.supabaseUrl}/storage/v1/object/public/${config.supabaseBucket}/`;
+const OBJECT_ENDPOINT = `${config.supabaseUrl}/storage/v1/object/${config.supabaseBucket}`;
 
 const upload = multer({
-  storage,
+  storage: multer.memoryStorage(),
   limits: {
     fileSize: MAX_PHOTO_BYTES,
     files: 1,
@@ -65,54 +54,57 @@ function detectImageType(buffer) {
   return null;
 }
 
-function removeUpload(photoPath) {
-  if (!photoPath) return;
-  const filename = path.basename(photoPath);
-  if (!/^[a-f0-9]{32}\.(?:jpg|png|webp|gif)$/.test(filename)) return;
+function photoFilename(photoPath) {
+  const filename = String(photoPath).split('/').pop();
+  return /^[a-f0-9]{32}\.(?:jpg|png|webp|gif)$/.test(filename) ? filename : null;
+}
+
+async function removeUpload(photoPath) {
+  const filename = photoFilename(photoPath || '');
+  if (!filename) return;
   try {
-    fs.rmSync(path.join(uploadDir, filename), { force: true });
+    await fetch(`${OBJECT_ENDPOINT}/${filename}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${config.supabaseKey}` },
+    });
   } catch (error) {
     console.error('Failed to remove uploaded photo:', error.message);
   }
 }
 
 function handlePhotoUpload(req, res, next) {
-  upload(req, res, (error) => {
+  upload(req, res, async (error) => {
     if (error) {
       req.photoError = error.code === 'LIMIT_FILE_SIZE'
         ? 'Photo must be 5 MB or smaller.'
         : error.message || 'Could not upload the photo.';
-      if (req.file) removeUpload(`/uploads/reports/${req.file.filename}`);
       return next();
     }
 
     if (!req.file) return next();
 
-    const header = Buffer.alloc(12);
-    let fileDescriptor;
+    const detectedType = detectImageType(req.file.buffer.subarray(0, 12));
+    if (!detectedType || detectedType !== req.file.mimetype) {
+      req.photoError = 'The uploaded file is not a valid image.';
+      return next();
+    }
+
+    const filename = `${crypto.randomBytes(16).toString('hex')}${MIME_EXTENSIONS[req.file.mimetype]}`;
     try {
-      fileDescriptor = fs.openSync(req.file.path, 'r');
-      const bytesRead = fs.readSync(fileDescriptor, header, 0, header.length, 0);
-      const detectedType = detectImageType(header.subarray(0, bytesRead));
-
-      if (!detectedType || detectedType !== req.file.mimetype) {
-        removeUpload(`/uploads/reports/${req.file.filename}`);
-        req.photoError = 'The uploaded file is not a valid image.';
-        return next();
-      }
-
-      req.photoPath = `/uploads/reports/${req.file.filename}`;
-    } catch (readError) {
-      removeUpload(`/uploads/reports/${req.file.filename}`);
-      req.photoError = 'Could not read the uploaded photo.';
-    } finally {
-      if (fileDescriptor !== undefined) {
-        try {
-          fs.closeSync(fileDescriptor);
-        } catch (closeError) {
-          console.error('Failed to close uploaded photo:', closeError.message);
-        }
-      }
+      const response = await fetch(`${OBJECT_ENDPOINT}/${filename}`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${config.supabaseKey}`,
+          'Content-Type': req.file.mimetype,
+          'x-upsert': 'false',
+        },
+        body: req.file.buffer,
+      });
+      if (!response.ok) throw new Error(await response.text());
+      req.photoPath = `${PUBLIC_PREFIX}${filename}`;
+    } catch (uploadError) {
+      console.error('Photo upload failed:', uploadError.message);
+      req.photoError = 'Could not upload the photo. Please try again.';
     }
 
     return next();

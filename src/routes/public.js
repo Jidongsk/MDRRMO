@@ -1,6 +1,6 @@
-const express = require('express');
 const rateLimit = require('express-rate-limit');
-const { db } = require('../db');
+const { db, withTransaction } = require('../db');
+const { createRouter } = require('../router');
 const {
   validateReport,
   validateResponderAccept,
@@ -27,7 +27,7 @@ const {
   outcomeLabel,
 } = require('../constants');
 
-const router = express.Router();
+const router = createRouter();
 
 const emptyReport = {
   name: '',
@@ -97,9 +97,9 @@ router.get('/', (req, res) => {
   });
 });
 
-router.post('/reports', submitLimiter, handlePhotoUpload, (req, res, next) => {
+router.post('/reports', submitLimiter, handlePhotoUpload, async (req, res, next) => {
   if (!csrfTokenMatches(req)) {
-    removeUpload(req.photoPath);
+    await removeUpload(req.photoPath);
     return rejectCsrf(res);
   }
 
@@ -107,7 +107,7 @@ router.post('/reports', submitLimiter, handlePhotoUpload, (req, res, next) => {
   if (req.photoError) errors.photo = req.photoError;
 
   if (!isValid || Object.keys(errors).length > 0) {
-    removeUpload(req.photoPath);
+    await removeUpload(req.photoPath);
     return res.status(422).render('home', {
       title: 'Request disaster assistance',
       values,
@@ -118,54 +118,57 @@ router.post('/reports', submitLimiter, handlePhotoUpload, (req, res, next) => {
     });
   }
 
-  const reference = generateReference(db);
+  const reference = await generateReference(db);
   const now = new Date().toISOString();
   const peopleAffected = values.people_affected ? Number(values.people_affected) : null;
   const subject = values.subject
     || `${categoryLabel(values.category)} emergency in ${values.barangay}${values.location ? ` (${values.location})` : ''}`.slice(0, 120);
 
   try {
-    const result = db.prepare(`
-      INSERT INTO reports (
-        reference, name, phone, email, barangay, location, latitude, longitude,
-        category, urgency, people_affected, subject, message, status, photo_path,
-        ip, created_at, updated_at
-      )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?)
-    `).run(
-      reference,
-      values.name || null,
-      values.phone || null,
-      values.email || null,
-      values.barangay,
-      values.location,
-      coordinates.latitude,
-      coordinates.longitude,
-      values.category,
-      values.urgency,
-      peopleAffected,
-      subject,
-      values.message,
-      req.photoPath || null,
-      clientIp(req),
-      now,
-      now
-    );
+    await withTransaction(async (tx) => {
+      const result = await tx.prepare(`
+        INSERT INTO reports (
+          reference, name, phone, email, barangay, location, latitude, longitude,
+          category, urgency, people_affected, subject, message, status, photo_path,
+          ip, created_at, updated_at
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?)
+        RETURNING id
+      `).run(
+        reference,
+        values.name || null,
+        values.phone || null,
+        values.email || null,
+        values.barangay,
+        values.location,
+        coordinates.latitude,
+        coordinates.longitude,
+        values.category,
+        values.urgency,
+        peopleAffected,
+        subject,
+        values.message,
+        req.photoPath || null,
+        clientIp(req),
+        now,
+        now
+      );
 
-    db.prepare(`
-      INSERT INTO report_events (report_id, action, detail, actor, created_at)
-      VALUES (?, 'created', 'Assistance request submitted', 'requester', ?)
-    `).run(result.lastInsertRowid, now);
+      await tx.prepare(`
+        INSERT INTO report_events (report_id, action, detail, actor, created_at)
+        VALUES (?, 'created', 'Assistance request submitted', 'requester', ?)
+      `).run(result.rows[0].id, now);
+    });
   } catch (error) {
-    removeUpload(req.photoPath);
+    await removeUpload(req.photoPath);
     return next(error);
   }
 
   return res.redirect(`/success/${reference}`);
 });
 
-router.get('/success/:reference', (req, res, next) => {
-  const report = db.prepare(`
+router.get('/success/:reference', async (req, res, next) => {
+  const report = await db.prepare(`
     SELECT reference, subject, category, urgency, created_at
     FROM reports WHERE reference = ?
   `).get(String(req.params.reference).toUpperCase());
@@ -180,7 +183,7 @@ router.get('/success/:reference', (req, res, next) => {
   });
 });
 
-router.get('/track', (req, res) => {
+router.get('/track', async (req, res) => {
   const rawReference = String(req.query.reference || '').trim().toUpperCase();
   let report = null;
   let events = [];
@@ -188,7 +191,7 @@ router.get('/track', (req, res) => {
   let notFound = false;
 
   if (rawReference) {
-    report = db.prepare(`
+    report = await db.prepare(`
       SELECT reference, barangay, location, latitude, longitude, category, urgency,
              subject, status, admin_response, photo_path, created_at, updated_at
       FROM reports WHERE reference = ?
@@ -197,13 +200,13 @@ router.get('/track', (req, res) => {
     if (!report) {
       notFound = true;
     } else {
-      events = db.prepare(`
+      events = await db.prepare(`
         SELECT action, detail, created_at FROM report_events
         WHERE report_id = (SELECT id FROM reports WHERE reference = ?)
         ORDER BY created_at ASC, id ASC
       `).all(rawReference);
 
-      dispatches = db.prepare(`
+      dispatches = await db.prepare(`
         SELECT d.status, d.eta_at, d.assigned_at, d.en_route_at, d.arrived_at,
                d.completed_at, d.cancelled_at, d.acknowledged_at, d.outcome,
                d.declined_at, d.decline_reason,
@@ -245,11 +248,11 @@ router.get('/track', (req, res) => {
   });
 });
 
-router.get('/respond/:token', (req, res, next) => {
+router.get('/respond/:token', async (req, res, next) => {
   const token = String(req.params.token || '');
   if (!validResponderToken(token)) return next();
 
-  const dispatch = dispatchByToken(db, token);
+  const dispatch = await dispatchByToken(db, token);
   if (!dispatch) return next();
 
   const active = ['assigned', 'en_route', 'on_scene'].includes(dispatch.status);
@@ -270,11 +273,11 @@ router.get('/respond/:token', (req, res, next) => {
   });
 });
 
-router.post('/respond/:token/accept', (req, res, next) => {
+router.post('/respond/:token/accept', async (req, res, next) => {
   const token = String(req.params.token || '');
   if (!validResponderToken(token)) return next();
 
-  const dispatch = dispatchByToken(db, token);
+  const dispatch = await dispatchByToken(db, token);
   if (!dispatch) return next();
 
   const { errors, responderName, isValid } = validateResponderAccept(req.body);
@@ -284,7 +287,7 @@ router.post('/respond/:token/accept', (req, res, next) => {
   }
 
   try {
-    acknowledgeDispatch(db, {
+    await acknowledgeDispatch(db, {
       token,
       responderName,
       responderLabel: `Responder (${responderName})`,
@@ -298,11 +301,11 @@ router.post('/respond/:token/accept', (req, res, next) => {
   return res.redirect(`/respond/${token}`);
 });
 
-router.post('/respond/:token/status', (req, res, next) => {
+router.post('/respond/:token/status', async (req, res, next) => {
   const token = String(req.params.token || '');
   if (!validResponderToken(token)) return next();
 
-  const dispatch = dispatchByToken(db, token);
+  const dispatch = await dispatchByToken(db, token);
   if (!dispatch) return next();
 
   const nextStatus = String(req.body.status || '');
@@ -329,7 +332,7 @@ router.post('/respond/:token/status', (req, res, next) => {
   }
 
   try {
-    advanceDispatch(db, {
+    await advanceDispatch(db, {
       dispatchId: dispatch.id,
       reportId: dispatch.report_id,
       nextStatus,
@@ -351,11 +354,11 @@ router.post('/respond/:token/status', (req, res, next) => {
   return res.redirect(`/respond/${token}`);
 });
 
-router.post('/respond/:token/decline', (req, res, next) => {
+router.post('/respond/:token/decline', async (req, res, next) => {
   const token = String(req.params.token || '');
   if (!validResponderToken(token)) return next();
 
-  const dispatch = dispatchByToken(db, token);
+  const dispatch = await dispatchByToken(db, token);
   if (!dispatch) return next();
 
   if (dispatch.status === 'on_scene') {
@@ -370,7 +373,7 @@ router.post('/respond/:token/decline', (req, res, next) => {
   }
 
   try {
-    advanceDispatch(db, {
+    await advanceDispatch(db, {
       dispatchId: dispatch.id,
       reportId: dispatch.report_id,
       nextStatus: 'cancelled',

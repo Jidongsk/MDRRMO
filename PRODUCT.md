@@ -32,11 +32,11 @@ It closes the loop a plain incident form leaves open: public no-account reportin
 
 ## Capabilities and Constraints
 
-- Server-rendered Node.js + Express + EJS application backed by SQLite. No client framework; actions are form posts with CSRF protection.
+- Server-rendered Node.js + Express + EJS application backed by Supabase Postgres, with photos in Supabase Storage. No client framework; actions are form posts with CSRF protection.
 - Public capabilities: submit an assistance request (category, urgency, barangay, location, optional photo up to 5 MB, optional coordinates, contact details), receive a reference, track a request by reference, and a health endpoint.
 - Operational capabilities: super admin dashboard with filtering and pagination, request detail/update/delete, response-unit management, MDRRMO personnel board, department read-only analytics, agency responder inbox with accept/decline, account management, and password change.
 - Roles are `admin`, `staff`, `department_head`, and `responder`; responder accounts are bound to BFP, PNP, or Marine/Coast Guard, each mapped to its categories.
-- Security and robustness already in place: Helmet CSP, session store in SQLite, bcrypt password hashing, rate limiting on submissions and responder actions, CSRF tokens, and upload cleanup on failure.
+- Security and robustness already in place: Helmet CSP, session store in Postgres, bcrypt password hashing, rate limiting on submissions and responder actions, CSRF tokens, and upload cleanup on failure.
 - Explicitly undecided: formal hosting/deployment target, expected production scale beyond a single municipality, and any real service-level targets.
 
 ## Brand Commitments

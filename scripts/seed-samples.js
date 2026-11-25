@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const config = require('../src/config');
-const { db } = require('../src/db');
+const { db, withTransaction, pool, initDb } = require('../src/db');
 const { BARANGAYS, CATEGORY_VALUES } = require('../src/constants');
 
 const SAMPLE_COUNT = 50;
@@ -337,33 +337,33 @@ function writeDataset(samples) {
   return target;
 }
 
-function seed(samples) {
-  const exists = db.prepare('SELECT 1 AS found FROM reports WHERE reference = ?');
-  const insertReport = db.prepare(`
-    INSERT INTO reports (
-      reference, name, phone, email, barangay, location, category, urgency,
-      people_affected, subject, message, status, admin_response, ip,
-      created_at, updated_at
-    )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-  const insertEvent = db.prepare(`
-    INSERT INTO report_events (report_id, action, detail, actor, created_at)
-    VALUES (?, ?, ?, ?, ?)
-  `);
+async function seed(samples) {
+  return withTransaction(async (tx) => {
+    const exists = tx.prepare('SELECT 1 AS found FROM reports WHERE reference = ?');
+    const insertReport = tx.prepare(`
+      INSERT INTO reports (
+        reference, name, phone, email, barangay, location, category, urgency,
+        people_affected, subject, message, status, admin_response, ip,
+        created_at, updated_at
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      RETURNING id
+    `);
+    const insertEvent = tx.prepare(`
+      INSERT INTO report_events (report_id, action, detail, actor, created_at)
+      VALUES (?, ?, ?, ?, ?)
+    `);
 
-  let inserted = 0;
-  let skipped = 0;
+    let inserted = 0;
+    let skipped = 0;
 
-  db.exec('BEGIN');
-  try {
     for (const sample of samples) {
-      if (exists.get(sample.reference)) {
+      if (await exists.get(sample.reference)) {
         skipped += 1;
         continue;
       }
 
-      const result = insertReport.run(
+      const result = await insertReport.run(
         sample.reference,
         sample.name,
         sample.phone,
@@ -382,8 +382,8 @@ function seed(samples) {
         sample.updated_at
       );
 
-      insertEvent.run(
-        result.lastInsertRowid,
+      await insertEvent.run(
+        result.rows[0].id,
         'created',
         'Assistance request submitted',
         'requester',
@@ -391,8 +391,8 @@ function seed(samples) {
       );
 
       if (sample.status !== 'new') {
-        insertEvent.run(
-          result.lastInsertRowid,
+        await insertEvent.run(
+          result.rows[0].id,
           'updated',
           eventDetailFor(sample.status),
           'MDRRMO personnel',
@@ -403,34 +403,28 @@ function seed(samples) {
       inserted += 1;
     }
 
-    db.exec('COMMIT');
-  } catch (error) {
-    db.exec('ROLLBACK');
-    throw error;
-  }
-
-  return { inserted, skipped };
+    return { inserted, skipped };
+  });
 }
 
-function seedUnits(units) {
-  const exists = db.prepare('SELECT 1 AS found FROM response_units WHERE name = ?');
-  const insertUnit = db.prepare(`
-    INSERT INTO response_units (name, kind, contact, notes, status, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `);
-  const now = new Date().toISOString();
-  let inserted = 0;
-  let skipped = 0;
+async function seedUnits(units) {
+  return withTransaction(async (tx) => {
+    const exists = tx.prepare('SELECT 1 AS found FROM response_units WHERE name = ?');
+    const insertUnit = tx.prepare(`
+      INSERT INTO response_units (name, kind, contact, notes, status, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `);
+    const now = new Date().toISOString();
+    let inserted = 0;
+    let skipped = 0;
 
-  db.exec('BEGIN');
-  try {
     for (const unit of units) {
-      if (exists.get(unit.name)) {
+      if (await exists.get(unit.name)) {
         skipped += 1;
         continue;
       }
 
-      insertUnit.run(
+      await insertUnit.run(
         unit.name,
         unit.kind,
         unit.contact,
@@ -442,29 +436,34 @@ function seedUnits(units) {
       inserted += 1;
     }
 
-    db.exec('COMMIT');
-  } catch (error) {
-    db.exec('ROLLBACK');
-    throw error;
-  }
-
-  return { inserted, skipped };
+    return { inserted, skipped };
+  });
 }
 
-const samples = buildSamples();
-const units = seedUnits(SAMPLE_UNITS);
-const { inserted, skipped } = seed(samples);
-const stored = db.prepare(`
-  SELECT reference, name, phone, email, barangay, location, category, urgency,
-         people_affected, subject, message, status, admin_response, created_at, updated_at
-  FROM reports
-  WHERE reference LIKE 'MDR-D%'
-  ORDER BY reference ASC
-`).all();
-const csvPath = writeDataset(stored);
+async function main() {
+  await initDb();
 
-console.log(`Sample dataset written to ${path.relative(config.root, csvPath)}.`);
-console.log(`Inserted ${inserted} sample request${inserted === 1 ? '' : 's'} (${skipped} already present).`);
-console.log(`Inserted ${units.inserted} sample unit${units.inserted === 1 ? '' : 's'} (${units.skipped} already present).`);
-console.log('Sample references use the MDR-D prefix.');
-db.close();
+  const samples = buildSamples();
+  const units = await seedUnits(SAMPLE_UNITS);
+  const { inserted, skipped } = await seed(samples);
+  const stored = await db.prepare(`
+    SELECT reference, name, phone, email, barangay, location, category, urgency,
+           people_affected, subject, message, status, admin_response, created_at, updated_at
+    FROM reports
+    WHERE reference LIKE 'MDR-D%'
+    ORDER BY reference ASC
+  `).all();
+  const csvPath = writeDataset(stored);
+
+  console.log(`Sample dataset written to ${path.relative(config.root, csvPath)}.`);
+  console.log(`Inserted ${inserted} sample request${inserted === 1 ? '' : 's'} (${skipped} already present).`);
+  console.log(`Inserted ${units.inserted} sample unit${units.inserted === 1 ? '' : 's'} (${units.skipped} already present).`);
+  console.log('Sample references use the MDR-D prefix.');
+}
+
+main()
+  .catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
+  .finally(() => pool.end());

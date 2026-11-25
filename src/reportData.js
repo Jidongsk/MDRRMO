@@ -22,21 +22,21 @@ function timelineFor(db, reportId) {
   `).all(reportId);
 }
 
-function buildReportView(db, id) {
-  const report = loadReport(db, id);
+async function buildReportView(db, id) {
+  const report = await loadReport(db, id);
   if (!report) return null;
 
-  const activeDispatches = activeDispatchesFor(db, report.id).map((dispatch) => ({
+  const activeDispatches = (await activeDispatchesFor(db, report.id)).map((dispatch) => ({
     ...dispatch,
     nextStatuses: nextDispatchStatuses(dispatch.status),
   }));
 
   return {
     report,
-    events: timelineFor(db, report.id),
+    events: await timelineFor(db, report.id),
     activeDispatches,
-    latestDispatch: latestDispatchFor(db, report.id),
-    availableUnits: availableUnits(db, { category: report.category }),
+    latestDispatch: await latestDispatchFor(db, report.id),
+    availableUnits: await availableUnits(db, { category: report.category }),
     dispatchAgency: agencyForCategory(report.category),
   };
 }

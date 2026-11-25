@@ -13,11 +13,11 @@ function flashErrors(req, errors, fallback) {
   flash(req, 'error', first || fallback);
 }
 
-function handleDispatch(req, res, next) {
+async function handleDispatch(req, res, next) {
   const id = parseId(req.params.id);
   if (!id) return next();
 
-  const report = loadReport(db, id);
+  const report = await loadReport(db, id);
   if (!report) return next();
 
   const { errors, values, unitId, etaMinutes, isValid } = validateDispatch(req.body);
@@ -27,7 +27,7 @@ function handleDispatch(req, res, next) {
   }
 
   try {
-    createDispatch(db, {
+    await createDispatch(db, {
       reportId: id,
       unitId,
       adminId: req.session.adminId,
@@ -44,7 +44,7 @@ function handleDispatch(req, res, next) {
   return res.redirect(`${req.baseUrl}/reports/${id}`);
 }
 
-function handleDispatchStatus(req, res, next) {
+async function handleDispatchStatus(req, res, next) {
   const id = parseId(req.params.id);
   const dispatchId = parseId(req.params.dispatchId);
   if (!id || !dispatchId) return next();
@@ -58,7 +58,7 @@ function handleDispatchStatus(req, res, next) {
   const cancelReason = String(req.body.cancel_reason || '').trim().slice(0, 500);
 
   try {
-    advanceDispatch(db, {
+    await advanceDispatch(db, {
       dispatchId,
       reportId: id,
       nextStatus,

@@ -6,6 +6,7 @@ const {
   urgencyLabel,
   statusLabel,
 } = require('./constants');
+const { minutesBetween } = require('./analytics');
 
 const PERIODS = [
   { days: 7, label: '7 days' },
@@ -29,17 +30,17 @@ function shareOf(count, total) {
   return total > 0 ? count / total : 0;
 }
 
-function buildReportSummary(db, days = DEFAULT_PERIOD, now = Date.now()) {
+async function buildReportSummary(db, days = DEFAULT_PERIOD, now = Date.now()) {
   const since = periodSince(days, now);
   const reportWhere = since ? 'created_at >= ?' : '1 = 1';
   const reportArgs = since ? [since] : [];
 
-  const total = db.prepare(`SELECT COUNT(*) AS count FROM reports WHERE ${reportWhere}`)
-    .get(...reportArgs).count;
+  const total = (await db.prepare(`SELECT COUNT(*) AS count FROM reports WHERE ${reportWhere}`)
+    .get(...reportArgs)).count;
 
   const statusCounts = new Map(
-    db.prepare(`SELECT status, COUNT(*) AS count FROM reports WHERE ${reportWhere} GROUP BY status`)
-      .all(...reportArgs)
+    (await db.prepare(`SELECT status, COUNT(*) AS count FROM reports WHERE ${reportWhere} GROUP BY status`)
+      .all(...reportArgs))
       .map((row) => [row.status, row.count])
   );
   const statuses = STATUSES.map((status) => ({
@@ -50,8 +51,8 @@ function buildReportSummary(db, days = DEFAULT_PERIOD, now = Date.now()) {
   }));
 
   const categoryCounts = new Map(
-    db.prepare(`SELECT category, COUNT(*) AS count FROM reports WHERE ${reportWhere} GROUP BY category`)
-      .all(...reportArgs)
+    (await db.prepare(`SELECT category, COUNT(*) AS count FROM reports WHERE ${reportWhere} GROUP BY category`)
+      .all(...reportArgs))
       .map((row) => [row.category, row.count])
   );
   const categories = CATEGORIES
@@ -65,8 +66,8 @@ function buildReportSummary(db, days = DEFAULT_PERIOD, now = Date.now()) {
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 
   const urgencyCounts = new Map(
-    db.prepare(`SELECT urgency, COUNT(*) AS count FROM reports WHERE ${reportWhere} GROUP BY urgency`)
-      .all(...reportArgs)
+    (await db.prepare(`SELECT urgency, COUNT(*) AS count FROM reports WHERE ${reportWhere} GROUP BY urgency`)
+      .all(...reportArgs))
       .map((row) => [row.urgency, row.count])
   );
   const urgencies = URGENCIES.map((urgency) => ({
@@ -76,33 +77,28 @@ function buildReportSummary(db, days = DEFAULT_PERIOD, now = Date.now()) {
     share: shareOf(urgencyCounts.get(urgency.value) || 0, total),
   }));
 
-  const barangays = db.prepare(`
+  const barangays = (await db.prepare(`
     SELECT barangay, COUNT(*) AS count
     FROM reports
     WHERE ${reportWhere}
     GROUP BY barangay
     ORDER BY count DESC, barangay ASC
-  `).all(...reportArgs)
+  `).all(...reportArgs))
     .map((row) => ({ name: row.barangay, count: row.count, share: shareOf(row.count, total) }));
   const barangayMax = barangays.length > 0 ? barangays[0].count : 0;
 
-  const response = db.prepare(`
+  const assignmentMinutes = minutesBetween('d.assigned_at', 'r.created_at');
+  const arrivalMinutes = minutesBetween('d.arrived_at', 'd.assigned_at');
+  const completionMinutes = minutesBetween('d.completed_at', 'd.assigned_at');
+
+  const response = await db.prepare(`
     SELECT
       COUNT(*) AS completed,
-      AVG((julianday(d.assigned_at) - julianday(r.created_at)) * 1440) AS avg_assignment_minutes,
-      AVG(
-        CASE WHEN d.arrived_at IS NOT NULL
-          THEN (julianday(d.arrived_at) - julianday(d.assigned_at)) * 1440
-        END
-      ) AS avg_response_minutes,
-      AVG(
-        CASE WHEN d.completed_at IS NOT NULL
-          THEN (julianday(d.completed_at) - julianday(d.assigned_at)) * 1440
-        END
-      ) AS avg_completion_minutes,
+      AVG(${assignmentMinutes}) AS avg_assignment_minutes,
+      AVG(CASE WHEN d.arrived_at IS NOT NULL THEN ${arrivalMinutes} END) AS avg_response_minutes,
+      AVG(CASE WHEN d.completed_at IS NOT NULL THEN ${completionMinutes} END) AS avg_completion_minutes,
       SUM(
-        CASE WHEN d.arrived_at IS NOT NULL
-          AND (julianday(d.arrived_at) - julianday(d.assigned_at)) * 1440 <= 15
+        CASE WHEN d.arrived_at IS NOT NULL AND ${arrivalMinutes} <= 15
           THEN 1 ELSE 0 END
       ) AS arrived_within_15,
       SUM(CASE WHEN d.arrived_at IS NOT NULL THEN 1 ELSE 0 END) AS arrivals
@@ -140,9 +136,9 @@ function csvCell(value) {
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-function buildReportCsv(db, days = DEFAULT_PERIOD) {
+async function buildReportCsv(db, days = DEFAULT_PERIOD) {
   const since = periodSince(days, Date.now());
-  const rows = db.prepare(`
+  const rows = await db.prepare(`
     SELECT
       r.reference, r.created_at, r.barangay, r.category, r.urgency, r.status,
       r.admin_response, u.name AS unit_name

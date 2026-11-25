@@ -25,12 +25,26 @@ const config = {
   pnpPassword: process.env.PNP_PASSWORD || 'PNP1234567',
   marineUsername: process.env.MARINE_USERNAME || 'marine',
   marinePassword: process.env.MARINE_PASSWORD || 'MARINE12345',
-  databasePath: path.resolve(root, process.env.DATABASE_PATH || 'data/reports.db'),
-  uploadsDir: path.resolve(root, process.env.UPLOADS_DIR || 'public/uploads/reports'),
+  databaseUrl: process.env.DATABASE_URL || '',
+  // Only used by scripts/migrate-from-sqlite.js to read the old local database.
+  sqlitePath: path.resolve(root, process.env.SQLITE_PATH || 'data/reports.db'),
+  supabaseUrl: (process.env.SUPABASE_URL || '').replace(/\/+$/, ''),
+  supabaseKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
+  supabaseBucket: process.env.SUPABASE_BUCKET || 'reports',
 };
+
+const missing = [];
+if (!config.databaseUrl) missing.push('DATABASE_URL');
+if (!config.supabaseUrl) missing.push('SUPABASE_URL');
+if (!config.supabaseKey) missing.push('SUPABASE_SERVICE_ROLE_KEY');
 
 if (config.isProduction && config.sessionSecret === defaultSecret) {
   console.error('FATAL: SESSION_SECRET must be set to a strong random value in production.');
+  process.exit(1);
+}
+
+if (missing.length > 0) {
+  console.error(`FATAL: ${missing.join(', ')} must be set. See README.md for the Supabase setup steps.`);
   process.exit(1);
 }
 

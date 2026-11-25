@@ -1,5 +1,5 @@
-const express = require('express');
 const { db } = require('../db');
+const { createRouter } = require('../router');
 const {
   responderAgencyLabel,
   responderAgencyShortLabel,
@@ -13,7 +13,7 @@ const {
 } = require('../responder');
 const { parseId } = require('../reportData');
 
-const router = express.Router();
+const router = createRouter();
 
 function loadAccount(req) {
   return db.prepare(`
@@ -23,8 +23,8 @@ function loadAccount(req) {
   `).get(req.session.adminId);
 }
 
-router.use((req, res, next) => {
-  const account = loadAccount(req);
+router.use(async (req, res, next) => {
+  const account = await loadAccount(req);
   if (!account || account.agency == null) {
     return req.session.destroy(() => res.redirect('/admin/login'));
   }
@@ -32,7 +32,7 @@ router.use((req, res, next) => {
   res.locals.responderAccount = account;
   res.locals.responderAgencyLabel = responderAgencyLabel(account.agency);
   res.locals.responderAgencyShortLabel = responderAgencyShortLabel(account.agency);
-  res.locals.responderUnread = countResponderUnread(db, {
+  res.locals.responderUnread = await countResponderUnread(db, {
     agency: account.agency,
     seenAt: account.responder_seen_at,
   });
@@ -40,9 +40,9 @@ router.use((req, res, next) => {
   return next();
 });
 
-router.get('/', (req, res) => {
+router.get('/', async (req, res) => {
   const account = res.locals.responderAccount;
-  const inbox = buildResponderInbox(db, {
+  const inbox = await buildResponderInbox(db, {
     agency: account.agency,
     seenAt: account.responder_seen_at,
     query: req.query,
@@ -57,20 +57,20 @@ router.get('/', (req, res) => {
   });
 });
 
-router.post('/read', (req, res) => {
-  markResponderSeen(db, req.session.adminId);
+router.post('/read', async (req, res) => {
+  await markResponderSeen(db, req.session.adminId);
   req.session.flash = { type: 'success', message: 'Incident notifications marked as read.' };
   return res.redirect('/responder');
 });
 
-router.post('/reports/:id/response', (req, res, next) => {
+router.post('/reports/:id/response', async (req, res, next) => {
   const id = parseId(req.params.id);
   if (!id) return next();
 
   const account = res.locals.responderAccount;
   try {
     const action = String(req.body.action || '');
-    saveAgencyResponse(db, {
+    await saveAgencyResponse(db, {
       reportId: id,
       agency: account.agency,
       action,
@@ -90,11 +90,11 @@ router.post('/reports/:id/response', (req, res, next) => {
   return res.redirect(`/responder/reports/${id}`);
 });
 
-router.get('/reports/:id', (req, res, next) => {
+router.get('/reports/:id', async (req, res, next) => {
   const id = parseId(req.params.id);
   if (!id) return next();
 
-  const view = loadResponderReport(db, {
+  const view = await loadResponderReport(db, {
     agency: res.locals.responderAccount.agency,
     id,
   });
