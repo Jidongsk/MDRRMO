@@ -3015,6 +3015,10 @@ textarea:focus {
   color: var(--text-soft);
 }
 
+.dispatch-link {
+  overflow-wrap: anywhere;
+}
+
 .dispatch-actions {
   display: flex;
   align-items: center;

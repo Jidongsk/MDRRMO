@@ -111,6 +111,7 @@ app.use((req, res, next) => {
   res.locals.flash = req.session.flash || null;
   if (req.session.flash) delete req.session.flash;
   res.locals.currentYear = new Date().getFullYear();
+  res.locals.origin = `${req.protocol}://${req.get('host')}`;
   next();
 });
 

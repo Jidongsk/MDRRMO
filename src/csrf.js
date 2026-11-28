@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+const SIGNED_IN_AREAS = /^\/(?:admin|staff|department|responder)(?:\/|$)/;
 
 function safeEqual(a, b) {
   const left = Buffer.from(String(a));
@@ -47,7 +48,15 @@ function csrfProtection(req, res, next) {
     && req.is('multipart/form-data');
   if (isReportUpload) return next();
 
-  if (!csrfTokenMatches(req)) return rejectCsrf(res);
+  // A regenerated or expired session on a signed-in page is a login problem, not an attack:
+  // send the user back to sign in instead of a dead-end 403. A token mismatch inside a live
+  // session is still rejected.
+  if (!csrfTokenMatches(req)) {
+    if (!req.session.adminId && SIGNED_IN_AREAS.test(req.path)) {
+      return res.redirect('/admin/login');
+    }
+    return rejectCsrf(res);
+  }
 
   return next();
 }
