@@ -165,10 +165,10 @@ textarea {
 
 .ops-layout {
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
-  gap: 30px;
+  grid-template-columns: 236px minmax(0, 1fr);
+  gap: 24px;
   align-items: start;
-  width: min(1360px, calc(100% - 48px));
+  width: min(1600px, calc(100% - 32px));
   margin: 0 auto;
   padding-top: 24px;
 }
@@ -181,7 +181,7 @@ textarea {
 }
 
 .ops-sidebar-inner {
-  padding: 18px;
+  padding: 14px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
@@ -2037,7 +2037,7 @@ textarea:focus {
 }
 
 .data-table th {
-  padding: 11px 18px;
+  padding: 10px 14px;
   text-align: left;
   font-size: 11px;
   font-weight: 700;
@@ -2050,7 +2050,7 @@ textarea:focus {
 }
 
 .data-table td {
-  padding: 14px 18px;
+  padding: 12px 14px;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
 }
@@ -2072,7 +2072,7 @@ textarea:focus {
   font-weight: 600;
   color: var(--text);
   margin-bottom: 2px;
-  max-width: 320px;
+  max-width: 260px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
