@@ -145,6 +145,10 @@
               <% if (latestDispatch.acknowledged_at) { %><div><dt>Accepted</dt><dd><%= latestDispatch.acknowledged_by %></dd></div><% } %>
               <% if (latestDispatch.outcome) { %><div><dt>Outcome</dt><dd><%= outcomeLabel(latestDispatch.outcome) %></dd></div><% } %>
             </dl>
+            <% if (['assigned', 'en_route', 'on_scene'].includes(latestDispatch.status)) { %>
+              <p class="muted small">Accept, update, or complete this dispatch on the response page.</p>
+              <a class="btn btn-primary" href="/respond/<%= latestDispatch.responder_token %>" target="_blank" rel="noopener">Open dispatch response</a>
+            <% } %>
           <% } else { %>
             <p class="muted small">MDRRMO has not assigned a response unit yet. Monitor this incident and coordinate with dispatch.</p>
           <% } %>
