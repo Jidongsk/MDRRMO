@@ -24,7 +24,7 @@ router.get('/', async (req, res) => {
   return res.render('admin/dashboard', {
     title: 'MDRRMO personnel board',
     liveBoard: true,
-    liveRefreshSeconds: 15,
+    liveRefreshSeconds: 5,
     ...board,
     staffView: true,
     basePath: '/staff',

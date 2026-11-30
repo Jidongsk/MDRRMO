@@ -53,7 +53,7 @@ router.get('/', async (req, res) => {
     account,
     ...inbox,
     liveBoard: true,
-    liveRefreshSeconds: 30,
+    liveRefreshSeconds: 5,
   });
 });
 

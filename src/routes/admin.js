@@ -94,7 +94,7 @@ router.get('/', async (req, res) => {
   return res.render('admin/dashboard', {
     title: 'Assistance requests',
     liveBoard: true,
-    liveRefreshSeconds: 15,
+    liveRefreshSeconds: 5,
     ...board,
     analytics,
     categories: CATEGORIES,
