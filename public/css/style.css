@@ -3165,6 +3165,27 @@ textarea:focus {
   border-top: 1px solid var(--border);
 }
 
+/* Center the request summary; the resident's message stays left-aligned for readability. */
+.responder-report > h3,
+.responder-report > .meta-row,
+.responder-report > p.muted {
+  justify-content: center;
+  text-align: center;
+}
+
+.responder-report .detail-meta {
+  justify-content: center;
+}
+
+.responder-report .detail-meta > div {
+  align-items: center;
+  text-align: center;
+}
+
+.responder-report .detail-meta dd {
+  text-align: center;
+}
+
 .responder-report h3,
 .responder-actions h3 {
   margin: 0 0 10px;
