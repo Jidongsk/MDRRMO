@@ -85,20 +85,20 @@
           class="category-radio"
           type="radio"
           name="category" form="report-form"
-          value="other"
+          value="sea_emergency"
           data-category-radio
-          data-label="Disaster or hazard"
-          data-help="Flood, earthquake, landslide, typhoon, or another hazard."
-          <%= values.category === 'other' ? 'checked' : '' %>>
+          data-label="Sea or maritime emergency"
+          data-help="A person, vessel, or incident in need of help at sea or along the coast."
+          <%= values.category === 'sea_emergency' ? 'checked' : '' %>>
         <span class="category-body">
           <span class="category-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>
-              <path d="M12 9v4M12 17h.01"/>
+              <path d="M2 12c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/>
+              <path d="M2 17c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/>
             </svg>
           </span>
-          <span class="category-title">Disaster</span>
-          <span class="category-sub">Flood, quake, typhoon</span>
+          <span class="category-title">Sea</span>
+          <span class="category-sub">Maritime emergency</span>
         </span>
       </label>
     </div>
@@ -154,15 +154,6 @@
             data-help="Someone is trapped, stranded, or cannot get out safely."
             <%= values.category === 'rescue' ? 'checked' : '' %>>
           <span class="category-chip-body">Rescue</span>
-        </label>
-        <label class="category-chip">
-          <input
-            type="radio" name="category" form="report-form" value="sea_emergency"
-            data-category-radio
-            data-label="Sea or maritime emergency"
-            data-help="A person, vessel, or incident in need of help at sea or along the coast."
-            <%= values.category === 'sea_emergency' ? 'checked' : '' %>>
-          <span class="category-chip-body">Sea emergency</span>
         </label>
         <label class="category-chip">
           <input
