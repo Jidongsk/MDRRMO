@@ -183,7 +183,21 @@ router.get('/success/:reference', async (req, res, next) => {
   });
 });
 
-router.get('/track', async (req, res) => {
+const trackLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  handler: (req, res) => {
+    res.status(429).render('error', {
+      title: 'Too many lookups',
+      status: 429,
+      message: 'Too many tracking lookups from this connection. Please wait a few minutes and try again.',
+    });
+  },
+});
+
+router.get('/track', trackLimiter, async (req, res) => {
   const rawReference = String(req.query.reference || '').trim().toUpperCase();
   let report = null;
   let events = [];

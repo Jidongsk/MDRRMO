@@ -292,7 +292,7 @@
                   <td>
                     <span class="cell-stack">
                       <span class="badge status-<%= report.status %>"><%= statusLabel(report.status) %></span>
-                      <% if (report.agency_response_status) { %>
+                      <% if (report.agency_response_status && report.dispatch_status) { %>
                         <span class="badge agency-<%= report.agency_response_status %>">
                           <%= agencyForCategory(report.category)?.shortLabel %> <%= agencyResponseLabel(report.agency_response_status) %>
                         </span>

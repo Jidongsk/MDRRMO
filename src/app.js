@@ -150,6 +150,9 @@ app.locals.agencyResponseLabel = agencyResponseLabel;
 app.locals.agencyForCategory = agencyForCategory;
 app.locals.responderAgencyLabel = responderAgencyLabel;
 app.locals.responderAgencyShortLabel = responderAgencyShortLabel;
+// Stable per deployment on Vercel, fresh per local restart, so CSS/JS cache-busts on every deploy.
+const assetVersion = process.env.VERCEL_GIT_COMMIT_SHA || Date.now().toString(36);
+app.locals.assetVersion = assetVersion.slice(0, 8);
 app.locals.formatDate = formatDate;
 app.locals.truncate = truncate;
 app.locals.hasCoordinates = hasCoordinates;

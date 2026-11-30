@@ -17,7 +17,7 @@ const opsArea = Boolean(adminUser && (
   <% if (typeof refreshSeconds !== 'undefined' && refreshSeconds && !(typeof liveBoard !== 'undefined' && liveBoard)) { %><meta http-equiv="refresh" content="<%= refreshSeconds %>"><% } %>
   <title><%= title %> · MDRRMO</title>
   <link rel="icon" href="/images/logo.png" type="image/png">
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/style.css?v=<%= assetVersion %>">
 </head>
 <body class="<%= opsArea ? 'has-ops-sidebar' : '' %>">
   <a class="skip-link" href="#main">Skip to content</a>

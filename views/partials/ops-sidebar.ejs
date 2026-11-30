@@ -25,7 +25,8 @@ const opsHasPhoto = typeof report !== 'undefined' && report && report.photo_path
 const opsStaffView = typeof staffView !== 'undefined' && Boolean(staffView);
 const opsUrgent = typeof stats !== 'undefined' && stats && stats.urgent > 0;
 const opsResponderUnread = typeof responderUnread !== 'undefined' ? Number(responderUnread) || 0 : 0;
-const opsResponderAgency = typeof responderAgencyShortLabel !== 'undefined' ? responderAgencyShortLabel : 'Agency';
+// app.locals exposes responderAgencyShortLabel as a function; only the responder route overrides it with a string.
+const opsResponderAgency = typeof responderAgencyShortLabel === 'string' ? responderAgencyShortLabel : 'Agency';
 %>
 <aside class="ops-sidebar" aria-label="Operations navigation">
   <div class="ops-sidebar-inner">
