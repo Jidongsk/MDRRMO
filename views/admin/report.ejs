@@ -74,6 +74,8 @@
           </dl>
         </div>
 
+        <% const dispatchClosed = (report.status === 'resolved' || report.status === 'closed') && activeDispatches.length === 0; %>
+        <% if (!dispatchClosed) { %>
         <div class="panel dispatch-panel" id="dispatch">
           <div class="panel-head panel-head-split">
             <div>
@@ -215,6 +217,7 @@
             </form>
           <% } %>
         </div>
+        <% } %>
 
         <% if (report.photo_path) { %>
           <div class="panel" id="photo">
