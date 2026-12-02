@@ -80,6 +80,12 @@ function validResponderToken(value) {
   return /^[a-f0-9]{64}$/.test(String(value || ''));
 }
 
+// Responder console submits the same token forms; send those users back to their console.
+function respondRedirect(req, token) {
+  const next = String(req.body.next || '');
+  return /^\/responder\/reports\/\d+$/.test(next) ? next : `/respond/${token}`;
+}
+
 router.use('/respond', responderLimiter, (req, res, next) => {
   res.set('Referrer-Policy', 'no-referrer');
   res.set('Cache-Control', 'no-store');
@@ -297,7 +303,7 @@ router.post('/respond/:token/accept', async (req, res, next) => {
   const { errors, responderName, isValid } = validateResponderAccept(req.body);
   if (!isValid) {
     setFlash(req, 'error', Object.values(errors)[0]);
-    return res.redirect(`/respond/${token}`);
+    return res.redirect(respondRedirect(req, token));
   }
 
   try {
@@ -308,11 +314,11 @@ router.post('/respond/:token/accept', async (req, res, next) => {
     });
   } catch (error) {
     setFlash(req, 'error', error.message);
-    return res.redirect(`/respond/${token}`);
+    return res.redirect(respondRedirect(req, token));
   }
 
   setFlash(req, 'success', 'Dispatch accepted. You can now start the response.');
-  return res.redirect(`/respond/${token}`);
+  return res.redirect(respondRedirect(req, token));
 });
 
 router.post('/respond/:token/status', async (req, res, next) => {
@@ -325,12 +331,12 @@ router.post('/respond/:token/status', async (req, res, next) => {
   const nextStatus = String(req.body.status || '');
   if (!['en_route', 'on_scene', 'completed'].includes(nextStatus)) {
     setFlash(req, 'error', 'Choose a valid responder action.');
-    return res.redirect(`/respond/${token}`);
+    return res.redirect(respondRedirect(req, token));
   }
 
   if (!dispatch.acknowledged_at) {
     setFlash(req, 'error', 'Accept the dispatch before updating the response.');
-    return res.redirect(`/respond/${token}`);
+    return res.redirect(respondRedirect(req, token));
   }
 
   let outcome = null;
@@ -339,7 +345,7 @@ router.post('/respond/:token/status', async (req, res, next) => {
     const result = validateResponderOutcome(req.body);
     if (!result.isValid) {
       setFlash(req, 'error', Object.values(result.errors)[0]);
-      return res.redirect(`/respond/${token}`);
+      return res.redirect(respondRedirect(req, token));
     }
     outcome = result.outcome;
     outcomeNotes = result.notes;
@@ -356,7 +362,7 @@ router.post('/respond/:token/status', async (req, res, next) => {
     });
   } catch (error) {
     setFlash(req, 'error', error.message);
-    return res.redirect(`/respond/${token}`);
+    return res.redirect(respondRedirect(req, token));
   }
 
   const messages = {
@@ -365,7 +371,7 @@ router.post('/respond/:token/status', async (req, res, next) => {
     completed: 'Response completed and outcome recorded.',
   };
   setFlash(req, 'success', messages[nextStatus]);
-  return res.redirect(`/respond/${token}`);
+  return res.redirect(respondRedirect(req, token));
 });
 
 router.post('/respond/:token/decline', async (req, res, next) => {
@@ -377,13 +383,13 @@ router.post('/respond/:token/decline', async (req, res, next) => {
 
   if (dispatch.status === 'on_scene') {
     setFlash(req, 'error', 'You are already on scene. Ask the dispatcher to cancel this dispatch.');
-    return res.redirect(`/respond/${token}`);
+    return res.redirect(respondRedirect(req, token));
   }
 
   const { errors, reason, isValid } = validateResponderDecline(req.body);
   if (!isValid) {
     setFlash(req, 'error', Object.values(errors)[0]);
-    return res.redirect(`/respond/${token}`);
+    return res.redirect(respondRedirect(req, token));
   }
 
   try {
@@ -397,11 +403,11 @@ router.post('/respond/:token/decline', async (req, res, next) => {
     });
   } catch (error) {
     setFlash(req, 'error', error.message);
-    return res.redirect(`/respond/${token}`);
+    return res.redirect(respondRedirect(req, token));
   }
 
   setFlash(req, 'success', 'Dispatch declined. The dispatcher has been notified in the activity log.');
-  return res.redirect(`/respond/${token}`);
+  return res.redirect(respondRedirect(req, token));
 });
 
 router.get('/health', (req, res) => {

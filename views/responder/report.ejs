@@ -1,5 +1,6 @@
 <%- include('../partials/header') %>
 <% const canRespond = !report.agency_response_status && report.status !== 'resolved' && report.status !== 'closed'; %>
+<% const activeDispatch = latestDispatch && ['assigned', 'en_route', 'on_scene'].includes(latestDispatch.status); %>
 
 <section class="section admin-section">
   <div class="container">
@@ -111,7 +112,11 @@
                 <p><strong>Reason:</strong> <%= report.agency_decline_reason %></p>
               <% } %>
             </div>
-          <% } else if (canRespond) { %>
+          <% } else if (!canRespond) { %>
+            <p class="muted small">This incident is closed and can no longer be accepted or declined.</p>
+          <% } else if (activeDispatch) { %>
+            <p class="muted small">A response unit has been dispatched to this incident. Accept the dispatch below.</p>
+          <% } else { %>
             <p class="muted small">Accept if your agency can handle this incident, or decline so MDRRMO dispatch can coordinate another response.</p>
             <form method="post" action="/responder/reports/<%= report.id %>/response">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -126,8 +131,6 @@
                 <button class="btn btn-danger" type="submit" name="action" value="declined">Decline incident</button>
               </div>
             </form>
-          <% } else { %>
-            <p class="muted small">This incident is closed and can no longer be accepted or declined.</p>
           <% } %>
         </div>
 
@@ -145,9 +148,69 @@
               <% if (latestDispatch.acknowledged_at) { %><div><dt>Accepted</dt><dd><%= latestDispatch.acknowledged_by %></dd></div><% } %>
               <% if (latestDispatch.outcome) { %><div><dt>Outcome</dt><dd><%= outcomeLabel(latestDispatch.outcome) %></dd></div><% } %>
             </dl>
-            <% if (['assigned', 'en_route', 'on_scene'].includes(latestDispatch.status)) { %>
-              <p class="muted small">Accept, update, or complete this dispatch on the response page.</p>
-              <a class="btn btn-primary" href="/respond/<%= latestDispatch.responder_token %>" target="_blank" rel="noopener">Open dispatch response</a>
+            <% if (activeDispatch) { %>
+              <div class="responder-actions">
+                <h3>Dispatch actions</h3>
+                <% if (!latestDispatch.acknowledged_at) { %>
+                  <form method="post" action="/respond/<%= latestDispatch.responder_token %>/accept" class="responder-form">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <input type="hidden" name="next" value="/responder/reports/<%= report.id %>">
+                    <div class="field">
+                      <label for="responder_name">Your name</label>
+                      <input type="text" id="responder_name" name="responder_name" required minlength="2" maxlength="80" autocomplete="name" value="<%= adminUser ? adminUser.username : '' %>">
+                    </div>
+                    <button class="btn btn-primary" type="submit">Accept dispatch</button>
+                  </form>
+                <% } else if (latestDispatch.status === 'assigned') { %>
+                  <form method="post" action="/respond/<%= latestDispatch.responder_token %>/status" class="inline-form">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <input type="hidden" name="next" value="/responder/reports/<%= report.id %>">
+                    <input type="hidden" name="status" value="en_route">
+                    <button class="btn btn-primary" type="submit">Start response (en route)</button>
+                  </form>
+                <% } else if (latestDispatch.status === 'en_route') { %>
+                  <form method="post" action="/respond/<%= latestDispatch.responder_token %>/status" class="inline-form">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <input type="hidden" name="next" value="/responder/reports/<%= report.id %>">
+                    <input type="hidden" name="status" value="on_scene">
+                    <button class="btn btn-primary" type="submit">Mark on scene</button>
+                  </form>
+                <% } else if (latestDispatch.status === 'on_scene') { %>
+                  <form method="post" action="/respond/<%= latestDispatch.responder_token %>/status" class="responder-form">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <input type="hidden" name="next" value="/responder/reports/<%= report.id %>">
+                    <input type="hidden" name="status" value="completed">
+                    <div class="field">
+                      <label for="outcome">What happened?</label>
+                      <select id="outcome" name="outcome" required>
+                        <option value="" disabled selected>Choose an outcome</option>
+                        <% DISPATCH_OUTCOMES.forEach(function (outcome) { %>
+                          <option value="<%= outcome.value %>"><%= outcome.label %></option>
+                        <% }); %>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="outcome_notes">Outcome notes <span class="optional">(optional)</span></label>
+                      <textarea id="outcome_notes" name="outcome_notes" rows="3" maxlength="1000"
+                        placeholder="What was done, where the resident was taken, or why the response could not be completed."></textarea>
+                    </div>
+                    <button class="btn btn-primary" type="submit">Complete response</button>
+                  </form>
+                <% } %>
+
+                <% if (latestDispatch.status !== 'on_scene') { %>
+                  <form method="post" action="/respond/<%= latestDispatch.responder_token %>/decline" class="responder-form responder-decline">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <input type="hidden" name="next" value="/responder/reports/<%= report.id %>">
+                    <div class="field">
+                      <label for="reason">Cannot respond? Give a reason</label>
+                      <textarea id="reason" name="reason" rows="2" required minlength="3" maxlength="500"
+                        placeholder="Example: unit already committed to another emergency"></textarea>
+                    </div>
+                    <button class="btn btn-danger" type="submit">Decline dispatch</button>
+                  </form>
+                <% } %>
+              </div>
             <% } %>
           <% } else { %>
             <p class="muted small">MDRRMO has not assigned a response unit yet. Monitor this incident and coordinate with dispatch.</p>
