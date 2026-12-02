@@ -16,6 +16,7 @@ function formatDate(isoString) {
   return new Intl.DateTimeFormat('en-US', {
     dateStyle: 'medium',
     timeStyle: 'short',
+    timeZone: 'Asia/Manila',
   }).format(date);
 }
 
